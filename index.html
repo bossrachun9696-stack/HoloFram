@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HoloFram — QR Memory Gallery</title>
+  <meta name="description" content="เปลี่ยนกรอบรูปธรรมดาให้เป็นแกลเลอรีดิจิทัล 3 มิติส่วนตัวด้วย QR Code" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Plus Jakarta Sans', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Prompt', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --accent: #22d3ee;
+      --accent-2: #818cf8;
+    }
+
+    body {
+      background-color: #05070e;
+      color: #f8fafc;
+      font-family: 'Prompt', 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* Ambient Neon Mesh Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      opacity: 0.32;
+      animation: floatOrb 16s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      top: -120px;
+      left: -100px;
+      background: radial-gradient(circle, #22d3ee 0%, transparent 70%);
+    }
+
+    .orb-2 {
+      width: 460px;
+      height: 460px;
+      bottom: -140px;
+      right: -120px;
+      background: radial-gradient(circle, #818cf8 0%, transparent 70%);
+      animation-delay: -5s;
+    }
+
+    .orb-3 {
+      width: 280px;
+      height: 280px;
+      top: 42%;
+      left: 55%;
+      background: radial-gradient(circle, #e879f9 0%, transparent 70%);
+      opacity: 0.16;
+      animation-delay: -9s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(36px, -28px, 0) scale(1.12); }
+    }
+
+    /* Subtle Tech Grid */
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: radial-gradient(circle at 50% 45%, black 30%, transparent 82%);
+    }
+
+    /* Glassmorphism Card */
+    .glass-card {
+      background: linear-gradient(155deg, rgba(17, 24, 39, 0.72) 0%, rgba(9, 13, 24, 0.86) 100%);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 25px 70px -15px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(34, 211, 238, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .glass-input {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .glass-input:focus {
+      background: rgba(255, 255, 255, 0.075);
+      border-color: rgba(34, 211, 238, 0.65);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
+      outline: none;
+    }
+
+    .neon-btn {
+      background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 55%, #818cf8 100%);
+      box-shadow: 0 10px 28px -8px rgba(34, 211, 238, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .neon-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 14px 36px -6px rgba(34, 211, 238, 0.68);
+      transform: translateY(-1px);
+    }
+
+    .neon-btn:active:not(:disabled) {
+      transform: translateY(0) scale(0.985);
+    }
+
+    .tab-pill {
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tab-pill.active {
+      background: rgba(34, 211, 238, 0.16);
+      color: #67e8f9;
+      border-color: rgba(34, 211, 238, 0.35);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.18);
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center px-4 py-8 sm:py-12 relative">
+  <!-- Ambient Background -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <!-- Main Container -->
+  <main class="relative z-10 w-full max-w-md">
+    <!-- Brand Header -->
+    <div class="text-center mb-7">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4 relative"
+           style="background: linear-gradient(135deg, rgba(34,211,238,0.22), rgba(129,140,248,0.24)); border: 1px solid rgba(34,211,238,0.4); box-shadow: 0 0 36px rgba(34,211,238,0.28);">
+        <svg class="w-7 h-7 text-cyan-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h2.25v2.25H13.5V13.5zm4.5 0h2.25v2.25H18V13.5zm-4.5 4.5h2.25v2.25H13.5V18zm4.5 0h2.25v2.25H18V18z" />
+        </svg>
+      </div>
+      <h1 class="font-display text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-cyan-200 to-indigo-300 bg-clip-text text-transparent">
+        HoloFram
+      </h1>
+      <p class="text-slate-400 text-sm mt-1.5">
+        QR Memory Gallery • แกลเลอรีความทรงจำ 3 มิติส่วนตัว
+      </p>
+    </div>
+
+    <!-- Demo / Setup Notice (แสดงอัตโนมัติเมื่อยังไม่ได้วาง Supabase Key) -->
+    <div id="setupBanner" class="hidden mb-5 rounded-2xl p-4 border border-cyan-400/25 bg-cyan-950/35 backdrop-blur-xl">
+      <div class="flex items-start gap-3">
+        <div class="mt-0.5 text-cyan-300 shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="text-xs leading-relaxed text-slate-300">
+          <p class="font-semibold text-cyan-200 mb-1">ยังไม่ได้ตั้งค่า Supabase URL / Anon Key</p>
+          <p class="text-slate-400 mb-3">
+            สามารถทดลองเล่นหน้าแกลเลอรี 3 มิติ หรือหน้า Admin พรีวิวได้ทันทีในโหมดจำลอง (Demo Mode)
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <a href="gallery.html"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/30 border border-cyan-400/40 text-cyan-200 font-medium transition">
+              <span>✨ เปิดดูแกลเลอรี 3D (Demo)</span>
+            </a>
+            <a href="admin.html?demo=1"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 font-medium transition">
+              <span>🎨 พรีวิวหน้า Admin & QR</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth Glass Card -->
+    <section class="glass-card rounded-3xl p-6 sm:p-7">
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-black/40 border border-white/5 mb-6">
+        <button id="tabLogin" type="button"
+                class="tab-pill active py-2.5 text-sm font-semibold rounded-xl border border-transparent cursor-pointer">
+          เข้าสู่ระบบ
+        </button>
+        <button id="tabRegister" type="button"
+                class="tab-pill py-2.5 text-sm font-semibold rounded-xl border border-transparent text-slate-400 hover:text-slate-200 cursor-pointer">
+          สมัครสมาชิก
+        </button>
+      </div>
+
+      <!-- Status Alert Box -->
+      <div id="alertBox" class="hidden mb-5 px-4 py-3 rounded-2xl text-xs leading-relaxed border"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginEmail" class="block text-xs font-medium text-slate-300 mb-1.5">อีเมล (Email)</label>
+          <input id="loginEmail" type="email" required autocomplete="email"
+                 placeholder="you@example.com"
+                 class="glass-input w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-slate-500" />
+        </div>
+
+        <div>
+          <label for="loginPassword" class="block text-xs font-medium text-slate-300 mb-1.5">รหัสผ่าน (Password)</label>
+          <div class="relative">
+            <input id="loginPassword" type="password" required autocomplete="current-password"
+                   placeholder="••••••••"
+                   class="glass-input w-full px-4 py-3 pr-11 rounded-2xl text-sm text-white placeholder-slate-500" />
+            <button type="button" data-toggle-pass="loginPassword"
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-cyan-300 transition p-1"
+                    aria-label="แสดง/ซ่อนรหัสผ่าน">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button id="loginSubmitBtn" type="submit"
+                class="neon-btn w-full py-3.5 rounded-2xl text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 mt-2 cursor-pointer">
+          <span>เข้าสู่ระบบจัดการอัลบั้ม</span>
+        </button>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="registerForm" class="hidden space-y-4">
+        <div>
+          <label for="regDisplayName" class="block text-xs font-medium text-slate-300 mb-1.5">ชื่อที่แสดง (Display Name)</label>
+          <input id="regDisplayName" type="text" required maxlength="50"
+                 placeholder="เช่น บอส, น้องมิว, Family Trip"
+                 class="glass-input w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-slate-500" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="regUsername" class="block text-xs font-medium text-slate-300">
+              Username (สำหรับลิงก์ QR Code)
+            </label>
+            <span id="usernameStatus" class="text-[11px] text-slate-400">a-z, 0-9, _ หรือ -</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-cyan-400/80 text-sm font-semibold">@</span>
+            <input id="regUsername" type="text" required minlength="2" maxlength="32"
+                   pattern="[a-z0-9_-]{2,32}" autocomplete="username"
+                   placeholder="boss96"
+                   class="glass-input w-full pl-9 pr-4 py-3 rounded-2xl text-sm text-white placeholder-slate-500 lowercase" />
+          </div>
+          <p class="mt-1.5 text-[11px] text-slate-400 truncate">
+            ลิงก์สาธารณะ: <span class="text-cyan-300/90 font-mono" id="urlPreview">gallery.html?u=yourname</span>
+          </p>
+        </div>
+
+        <div>
+          <label for="regEmail" class="block text-xs font-medium text-slate-300 mb-1.5">อีเมล (Email)</label>
+          <input id="regEmail" type="email" required autocomplete="email"
+                 placeholder="you@example.com"
+                 class="glass-input w-full px-4 py-3 rounded-2xl text-sm text-white placeholder-slate-500" />
+        </div>
+
+        <div>
+          <label for="regPassword" class="block text-xs font-medium text-slate-300 mb-1.5">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+          <div class="relative">
+            <input id="regPassword" type="password" required minlength="6" autocomplete="new-password"
+                   placeholder="ตั้งรหัสผ่านของคุณ"
+                   class="glass-input w-full px-4 py-3 pr-11 rounded-2xl text-sm text-white placeholder-slate-500" />
+            <button type="button" data-toggle-pass="regPassword"
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-cyan-300 transition p-1"
+                    aria-label="แสดง/ซ่อนรหัสผ่าน">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button id="regSubmitBtn" type="submit"
+                class="neon-btn w-full py-3.5 rounded-2xl text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 mt-2 cursor-pointer">
+          <span>สร้างบัญชีและเปิดแกลเลอรีของฉัน</span>
+        </button>
+      </form>
+
+      <!-- Divider + Quick Demo Link -->
+      <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-between gap-3 text-xs">
+        <span class="text-slate-400">อยากลองปัดดูตัวอย่าง 3D ก่อน?</span>
+        <a href="gallery.html"
+           class="text-cyan-300 hover:text-cyan-200 font-medium inline-flex items-center gap-1 transition">
+          <span>ดู Demo แกลเลอรี</span>
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <p class="text-center text-[11px] text-slate-500 mt-6">
+      HoloFram • Infinite 3D Spatial Photo & Video Album
+    </p>
+  </main>
+
+  <script>
+    // =========================================================================
+    // [ตั้งค่า SUPABASE] นำ Project URL และ Anon Key จาก Supabase Dashboard มาวางที่นี่
+    // (Settings -> API -> Project URL และ anon public key)
+    // =========================================================================
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+    const isSupabaseConfigured =
+      SUPABASE_URL &&
+      SUPABASE_ANON_KEY &&
+      !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+
+    const supabaseClient = isSupabaseConfigured
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // UI Elements
+    const setupBanner = document.getElementById('setupBanner');
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const alertBox = document.getElementById('alertBox');
+    const regUsername = document.getElementById('regUsername');
+    const usernameStatus = document.getElementById('usernameStatus');
+    const urlPreview = document.getElementById('urlPreview');
+
+    // แสดงแถบแจ้งเตือนถ้ายังไม่ได้ใส่ Supabase Keys
+    if (!isSupabaseConfigured) {
+      setupBanner.classList.remove('hidden');
+    }
+
+    // ตรวจสอบ Session ปัจจุบัน ถ้าล็อกอินอยู่แล้วให้เด้งไป admin.html ทันที
+    (async function checkExistingSession() {
+      if (!supabaseClient) return;
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session) {
+          window.location.replace('admin.html');
+        }
+      } catch (err) {
+        console.warn('Session check warning:', err);
+      }
+    })();
+
+    // Alert Helpers
+    function showAlert(message, type = 'error') {
+      alertBox.classList.remove('hidden', 'bg-rose-500/15', 'border-rose-500/35', 'text-rose-200', 'bg-emerald-500/15', 'border-emerald-500/35', 'text-emerald-200', 'bg-cyan-500/15', 'border-cyan-500/35', 'text-cyan-200');
+      if (type === 'success') {
+        alertBox.classList.add('bg-emerald-500/15', 'border-emerald-500/35', 'text-emerald-200');
+      } else if (type === 'info') {
+        alertBox.classList.add('bg-cyan-500/15', 'border-cyan-500/35', 'text-cyan-200');
+      } else {
+        alertBox.classList.add('bg-rose-500/15', 'border-rose-500/35', 'text-rose-200');
+      }
+      alertBox.textContent = message;
+    }
+
+    function clearAlert() {
+      alertBox.classList.add('hidden');
+    }
+
+    function setLoading(button, isLoading, defaultLabel) {
+      button.disabled = isLoading;
+      button.innerHTML = isLoading
+        ? '<span class="spinner"></span><span>กำลังดำเนินการ...</span>'
+        : `<span>${defaultLabel}</span>`;
+    }
+
+    // Tab Switching
+    function switchTab(mode) {
+      clearAlert();
+      if (mode === 'login') {
+        tabLogin.classList.add('active');
+        tabLogin.classList.remove('text-slate-400');
+        tabRegister.classList.remove('active');
+        tabRegister.classList.add('text-slate-400');
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+      } else {
+        tabRegister.classList.add('active');
+        tabRegister.classList.remove('text-slate-400');
+        tabLogin.classList.remove('active');
+        tabLogin.classList.add('text-slate-400');
+        registerForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      }
+    }
+
+    tabLogin.addEventListener('click', () => switchTab('login'));
+    tabRegister.addEventListener('click', () => switchTab('register'));
+
+    // Toggle Password Visibility
+    document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePass);
+        input.type = input.type === 'password' ? 'text' : 'password';
+      });
+    });
+
+    // Live Username Sanitization & Availability Check
+    let usernameCheckTimer = null;
+    regUsername.addEventListener('input', () => {
+      const cleaned = regUsername.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (regUsername.value !== cleaned) {
+        regUsername.value = cleaned;
+      }
+      urlPreview.textContent = `gallery.html?u=${cleaned || 'yourname'}`;
+
+      if (!cleaned) {
+        usernameStatus.textContent = 'a-z, 0-9, _ หรือ -';
+        usernameStatus.className = 'text-[11px] text-slate-400';
+        return;
+      }
+      if (cleaned.length < 2) {
+        usernameStatus.textContent = 'อย่างน้อย 2 ตัวอักษร';
+        usernameStatus.className = 'text-[11px] text-amber-300';
+        return;
+      }
+
+      if (!supabaseClient) {
+        usernameStatus.textContent = 'รูปแบบถูกต้อง';
+        usernameStatus.className = 'text-[11px] text-cyan-300';
+        return;
+      }
+
+      usernameStatus.textContent = 'กำลังตรวจสอบ...';
+      usernameStatus.className = 'text-[11px] text-slate-400';
+      clearTimeout(usernameCheckTimer);
+      usernameCheckTimer = setTimeout(async () => {
+        const { data, error } = await supabaseClient
+          .from('profiles')
+          .select('username')
+          .eq('username', cleaned)
+          .maybeSingle();
+
+        if (error) return;
+        if (data) {
+          usernameStatus.textContent = 'ชื่อนี้ถูกใช้แล้ว';
+          usernameStatus.className = 'text-[11px] text-rose-400';
+        } else {
+          usernameStatus.textContent = 'ใช้ชื่อนี้ได้ ✓';
+          usernameStatus.className = 'text-[11px] text-emerald-400';
+        }
+      }, 380);
+    });
+
+    // Handle Login
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+
+      if (!supabaseClient) {
+        showAlert('กรุณานำ SUPABASE_URL และ SUPABASE_ANON_KEY มาใส่ในไฟล์ก่อนเข้าสู่ระบบ (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('loginSubmitBtn');
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      setLoading(btn, true, 'เข้าสู่ระบบจัดการอัลบั้ม');
+      try {
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        window.location.href = 'admin.html';
+      } catch (err) {
+        const msg = err.message?.includes('Invalid login credentials')
+          ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'
+          : err.message?.includes('Email not confirmed')
+            ? 'กรุณายืนยันอีเมลในกล่องจดหมายของคุณก่อนเข้าสู่ระบบ'
+            : (err.message || 'ไม่สามารถเข้าสู่ระบบได้');
+        showAlert(msg, 'error');
+      } finally {
+        setLoading(btn, false, 'เข้าสู่ระบบจัดการอัลบั้ม');
+      }
+    });
+
+    // Handle Register
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+
+      if (!supabaseClient) {
+        showAlert('กรุณานำ SUPABASE_URL และ SUPABASE_ANON_KEY มาใส่ในไฟล์ก่อนสมัครสมาชิก (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('regSubmitBtn');
+      const displayName = document.getElementById('regDisplayName').value.trim();
+      const username = regUsername.value.trim().toLowerCase();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (!/^[a-z0-9_-]{2,32}$/.test(username)) {
+        showAlert('Username ต้องเป็นภาษาอังกฤษตัวเล็ก ตัวเลข _ หรือ - ความยาว 2-32 ตัวอักษร', 'error');
+        return;
+      }
+
+      setLoading(btn, true, 'สร้างบัญชีและเปิดแกลเลอรีของฉัน');
+      try {
+        // ตรวจสอบว่า username ซ้ำหรือไม่ก่อนสมัคร
+        const { data: existing } = await supabaseClient
+          .from('profiles')
+          .select('id')
+          .eq('username', username)
+          .maybeSingle();
+
+        if (existing) {
+          throw new Error('Username นี้มีผู้ใช้งานแล้ว กรุณาเลือกชื่ออื่น');
+        }
+
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username,
+              display_name: displayName,
+            },
+          },
+        });
+
+        if (error) throw error;
+
+        // กรณีปิด Email Confirmation จะได้ session ทันที -> สร้าง/อัปเดตโปรไฟล์และพาไป admin.html
+        if (data.session && data.user) {
+          await supabaseClient.from('profiles').upsert({
+            id: data.user.id,
+            username,
+            display_name: displayName,
+            accent_color: '#22d3ee',
+            qr_caption: 'สแกนดูรูปและวิดีโอทั้งหมด',
+          }, { onConflict: 'id' });
+
+          window.location.href = 'admin.html';
+          return;
+        }
+
+        // กรณีเปิด Email Confirmation ใน Supabase Auth
+        showAlert('สมัครสมาชิกสำเร็จ! กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นกลับมาเข้าสู่ระบบได้เลย', 'success');
+        registerForm.reset();
+        switchTab('login');
+      } catch (err) {
+        showAlert(err.message || 'ไม่สามารถสมัครสมาชิกได้ กรุณาลองใหม่', 'error');
+      } finally {
+        setLoading(btn, false, 'สร้างบัญชีและเปิดแกลเลอรีของฉัน');
+      }
+    });
+  </script>
+</body>
+</html>
