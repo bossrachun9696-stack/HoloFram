@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>HoloFram Admin — จัดการอัลบั้ม & สร้าง QR พร้อมปริ้น</title>
+  <title>HoloFram Studio — จัดการอัลบั้ม, ธีม, สไลด์ & QR</title>
+  <meta name="theme-color" content="#05070e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HoloFram" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -26,10 +34,11 @@
     };
   </script>
 
-  <!-- Supabase JS v2 + QRCode.js + html2canvas -->
+  <!-- Supabase JS v2 + QRCode.js + html2canvas + PWA -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="pwa.js" defer></script>
 
   <style>
     :root {
@@ -51,13 +60,13 @@
       z-index: 0;
       pointer-events: none;
       background:
-        radial-gradient(600px circle at 12% 8%, rgba(var(--accent-rgb), 0.16), transparent 60%),
-        radial-gradient(520px circle at 90% 85%, rgba(129, 140, 248, 0.14), transparent 60%);
+        radial-gradient(600px circle at 12% 8%, rgba(var(--accent-rgb), 0.15), transparent 60%),
+        radial-gradient(520px circle at 90% 85%, rgba(129, 140, 248, 0.13), transparent 60%);
       transition: background 0.4s ease;
     }
 
     .glass-panel {
-      background: linear-gradient(160deg, rgba(17, 24, 39, 0.72) 0%, rgba(9, 13, 24, 0.86) 100%);
+      background: linear-gradient(160deg, rgba(17, 24, 39, 0.74) 0%, rgba(9, 13, 24, 0.88) 100%);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -96,6 +105,25 @@
       transform: scale(0.985);
     }
 
+    .option-chip {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.035);
+      color: #cbd5e1;
+      transition: all 0.18s ease;
+    }
+
+    .option-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .option-chip.active {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: rgba(var(--accent-rgb), 0.75);
+      color: #ffffff;
+      box-shadow: 0 0 18px -6px rgba(var(--accent-rgb), 0.6);
+    }
+
     .dropzone {
       border: 1.5px dashed rgba(var(--accent-rgb), 0.4);
       background: rgba(var(--accent-rgb), 0.04);
@@ -121,6 +149,23 @@
         0 28px 65px -16px rgba(0, 0, 0, 0.85),
         0 0 0 1px rgba(255, 255, 255, 0.16),
         0 0 42px -12px rgba(var(--accent-rgb), 0.45);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .qr-poster-frame.tpl-oled_dark {
+      background: #000000;
+    }
+
+    .qr-poster-frame.tpl-polaroid {
+      background: #faf8f5;
+    }
+
+    .qr-poster-frame.tpl-cyber_neon {
+      background: linear-gradient(160deg, #070b18 0%, #0f172a 55%, #05070e 100%);
+      box-shadow:
+        0 28px 65px -16px rgba(0, 0, 0, 0.9),
+        0 0 0 2px var(--accent),
+        0 0 48px -6px rgba(var(--accent-rgb), 0.65);
     }
 
     #qrPreviewBox canvas,
@@ -130,6 +175,13 @@
       display: block;
       image-rendering: pixelated;
     }
+
+    /* Mini shape icons inside selector */
+    .shape-icon-rounded { border-radius: 5px; }
+    .shape-icon-circle { border-radius: 9999px; }
+    .shape-icon-hexagon { clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%); }
+    .shape-icon-diamond { clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%); }
+    .shape-icon-heart { clip-path: polygon(50% 92%, 12% 55%, 4% 32%, 14% 12%, 34% 8%, 50% 22%, 66% 8%, 86% 12%, 96% 32%, 88% 55%); }
 
     .spinner {
       width: 16px;
@@ -154,33 +206,35 @@
     }
   </style>
 </head>
-<body class="relative pb-20">
+<body class="relative pb-24">
   <div class="ambient-glow"></div>
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#05070e]/75 backdrop-blur-xl">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#05070e]/80 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-             style="background: rgba(var(--accent-rgb), 0.18); border: 1px solid rgba(var(--accent-rgb), 0.4);">
-          <svg class="w-5 h-5" style="color: var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-          </svg>
-        </div>
+        <img src="icons/icon-192.png" alt="HoloFram"
+             class="w-9 h-9 rounded-xl object-cover shrink-0 border border-cyan-400/40 shadow-md" />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <span class="font-display font-bold text-base tracking-tight">HoloFram</span>
+            <span class="font-display font-bold text-base tracking-tight">HoloFram Studio</span>
             <span id="demoBadge" class="hidden px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/30">
-              DEMO PREVIEW
+              DEMO
             </span>
           </div>
           <p id="headerUserSubtitle" class="text-[11px] text-slate-400 truncate">กำลังโหลดข้อมูล...</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" data-pwa-install
+                class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 transition cursor-pointer"
+                title="ติดตั้งแอปลงมือถือ">
+          <span>📲</span>
+          <span class="hidden md:inline">ติดตั้งแอป</span>
+        </button>
         <a id="headerViewGalleryBtn" href="gallery.html" target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-slate-100 transition">
+           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-slate-100 transition">
           <span>เปิดแกลเลอรี</span>
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
@@ -203,25 +257,23 @@
     <div id="demoModeNotice" class="hidden glass-panel rounded-2xl p-4 border-amber-400/30 bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="text-xs text-amber-100/90 leading-relaxed">
         <strong class="text-amber-300">โหมดพรีวิว (Demo Mode):</strong>
-        คุณสามารถทดสอบแต่งโปรไฟล์ เปลี่ยนสีนีออน ทดลองอัปโหลดรูป และดาวน์โหลดการ์ด QR พร้อมปริ้น PNG ได้ทันที — เมื่อนำ <code class="px-1.5 py-0.5 rounded bg-black/40 text-cyan-300">SUPABASE_URL</code> และ <code class="px-1.5 py-0.5 rounded bg-black/40 text-cyan-300">SUPABASE_ANON_KEY</code> มาวาง ข้อมูลจะบันทึกลง Cloud จริงอัตโนมัติ
+        คุณสามารถทดสอบแต่งโปรไฟล์ ปรับธีมพื้นหลัง รูปทรงการ์ด เพลงประกอบ การ์ด QR 4 สไตล์ และดาวน์โหลด PNG ได้ทันที — เมื่อล็อกอินด้วยบัญชี DarkChat ข้อมูลและไฟล์ต้นฉบับ 100% จะบันทึกลง Cloud (Supabase + R2) อัตโนมัติ
       </div>
       <a href="index.html" class="shrink-0 text-xs font-semibold px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-center transition">
-        กลับหน้าล็อกอิน
+        เข้าสู่ระบบจริง
       </a>
     </div>
 
-    <!-- Top 2-Column Grid: Profile Settings + Printable QR Poster -->
+    <!-- TOP GRID: Profile Settings + Printable QR Poster (4 Templates) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- SECTION 1: PROFILE SETTINGS -->
       <section class="lg:col-span-7 glass-panel rounded-3xl p-5 sm:p-6">
-        <div class="flex items-center justify-between gap-3 mb-5">
-          <div>
-            <h2 class="text-lg font-bold flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full" style="background: var(--accent); box-shadow: 0 0 12px var(--accent);"></span>
-              ตั้งค่าโปรไฟล์และลิงก์สาธารณะ
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">ปรับแต่งหน้าตาแกลเลอรี สีแสงนีออน และข้อความบนกรอบ QR</p>
-          </div>
+        <div class="mb-5">
+          <h2 class="text-lg font-bold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full" style="background: var(--accent); box-shadow: 0 0 12px var(--accent);"></span>
+            ตั้งค่าโปรไฟล์และลิงก์สาธารณะ
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">ปรับแต่งชื่อ สีแสงนีออน รูปโปรไฟล์ และข้อความบนกรอบ QR</p>
         </div>
 
         <!-- Avatar Uploader -->
@@ -238,13 +290,10 @@
           </div>
           <div class="flex-1 text-center sm:text-left">
             <h3 class="text-sm font-semibold text-white">รูปโปรไฟล์เจ้าของอัลบั้ม</h3>
-            <p class="text-xs text-slate-400 mt-0.5 mb-2.5">รูปนี้จะแสดงทั้งบนแถบด้านบนของแกลเลอรี และเป็นภาพหลักครึ่งบนของการ์ด QR พร้อมปริ้น</p>
+            <p class="text-xs text-slate-400 mt-0.5 mb-2.5">แสดงบนแถบด้านบนของแกลเลอรี (เก็บต้นฉบับ 100% บน R2)</p>
             <div class="flex flex-wrap justify-center sm:justify-start gap-2">
               <label for="avatarFileInput"
                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/15 cursor-pointer transition">
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-                </svg>
                 <span>อัปโหลดรูปโปรไฟล์ใหม่</span>
               </label>
               <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
@@ -310,7 +359,7 @@
 
           <!-- Public Link Box -->
           <div class="p-3.5 rounded-2xl bg-black/35 border border-white/10">
-            <p class="text-[11px] font-medium text-slate-400 mb-1.5">ลิงก์แกลเลอรีสาธารณะของคุณ (สแกนดูได้ทันทีไม่ต้องล็อกอิน)</p>
+            <p class="text-[11px] font-medium text-slate-400 mb-1.5">ลิงก์แกลเลอรีสาธารณะของคุณ (สแกนดูได้ทันที)</p>
             <div class="flex flex-col sm:flex-row gap-2">
               <input id="publicLinkInput" type="text" readonly
                      class="glass-input flex-1 px-3 py-2 rounded-xl text-xs font-mono text-cyan-200 select-all" />
@@ -337,26 +386,47 @@
         </form>
       </section>
 
-      <!-- SECTION 2: PRINTABLE QR FRAME CARD -->
+      <!-- SECTION 2: PRINTABLE QR FRAME CARD (B6: 4 TEMPLATES + CUSTOM COVER) -->
       <section class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col items-center">
-        <div class="w-full flex items-center justify-between mb-4">
-          <div>
-            <h2 class="text-lg font-bold">การ์ด QR พร้อมปริ้นใส่กรอบรูป</h2>
-            <p class="text-xs text-slate-400 mt-0.5">สัดส่วนแนวตั้ง 3:4 ความละเอียดสูง 1200×1600 px</p>
+        <div class="w-full mb-3">
+          <h2 class="text-lg font-bold">การ์ด QR พร้อมปริ้น (4 เทมเพลต)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">สัดส่วนแนวตั้ง 3:4 ความละเอียดสูง 1200×1600 px</p>
+        </div>
+
+        <!-- QR Template Selector -->
+        <div class="w-full grid grid-cols-4 gap-1.5 mb-3" id="qrTemplatePicker">
+          <button type="button" data-qr-tpl="white" class="option-chip active py-1.5 px-2 rounded-xl text-[11px] font-medium cursor-pointer">ขาวมินิมอล</button>
+          <button type="button" data-qr-tpl="oled_dark" class="option-chip py-1.5 px-2 rounded-xl text-[11px] font-medium cursor-pointer">ดำหรู OLED</button>
+          <button type="button" data-qr-tpl="polaroid" class="option-chip py-1.5 px-2 rounded-xl text-[11px] font-medium cursor-pointer">โพลารอยด์</button>
+          <button type="button" data-qr-tpl="cyber_neon" class="option-chip py-1.5 px-2 rounded-xl text-[11px] font-medium cursor-pointer">นีออนไซเบอร์</button>
+        </div>
+
+        <!-- Custom QR Cover Upload -->
+        <div class="w-full flex items-center justify-between gap-2 mb-4 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10">
+          <span class="text-[11px] text-slate-300 truncate" id="qrCoverStatus">ภาพปกการ์ด: ใช้รูปโปรไฟล์</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label for="qrCoverFileInput"
+                   class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white/10 hover:bg-white/15 text-white cursor-pointer transition">
+              เปลี่ยนรูปปก
+            </label>
+            <input id="qrCoverFileInput" type="file" accept="image/*" class="hidden" />
+            <button id="resetQrCoverBtn" type="button"
+                    class="hidden px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 cursor-pointer transition">
+              รีเซ็ต
+            </button>
           </div>
         </div>
 
-        <!-- Live Visual Preview of the Printable Card -->
-        <div id="printablePosterPreview" class="qr-poster-frame flex flex-col select-none">
-          <!-- Top Half: Large Rounded Owner Photo -->
-          <div class="p-3.5 pb-2 bg-white flex-1 min-h-0 flex flex-col">
-            <div class="relative w-full h-full rounded-[20px] overflow-hidden shadow-md bg-slate-900">
+        <!-- Live Visual Preview of Printable Card -->
+        <div id="printablePosterPreview" class="qr-poster-frame tpl-white flex flex-col select-none">
+          <div id="posterPhotoWrap" class="p-3.5 pb-2 flex-1 min-h-0 flex flex-col">
+            <div id="posterPhotoInner" class="relative w-full h-full rounded-[20px] overflow-hidden shadow-md bg-slate-900">
               <img id="posterAvatarImg"
                    src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85"
                    alt="Owner Portrait"
                    crossorigin="anonymous"
                    class="w-full h-full object-cover" />
-              <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent"></div>
+              <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/25 to-transparent"></div>
               <div class="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
                 <div class="min-w-0">
                   <p id="posterNameOverlay" class="text-white font-bold text-lg leading-tight drop-shadow truncate">บอส</p>
@@ -367,46 +437,270 @@
             </div>
           </div>
 
-          <!-- Bottom Half: Clean Crisp White Card + High-Res QR Code + Caption -->
-          <div class="bg-white px-5 pt-2.5 pb-4 flex flex-col items-center justify-center text-center shrink-0">
-            <div class="p-2 rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div id="posterBottomArea" class="px-5 pt-2.5 pb-4 flex flex-col items-center justify-center text-center shrink-0">
+            <div id="posterQrBorder" class="p-2 rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div id="qrPreviewBox" class="w-28 h-28 sm:w-32 sm:h-32"></div>
             </div>
             <p id="posterCaptionText" class="mt-2.5 text-slate-900 font-semibold text-[13px] leading-snug line-clamp-2">
               สแกนดูรูปและวิดีโอทั้งหมดของ บอส
             </p>
-            <p class="mt-1 text-[10px] tracking-[0.18em] uppercase text-slate-400 font-semibold">
+            <p id="posterBrandFooter" class="mt-1 text-[10px] tracking-[0.18em] uppercase text-slate-400 font-semibold">
               HOLOFRAM • MEMORY GALLERY
             </p>
           </div>
         </div>
 
-        <!-- Download High-Res PNG Button -->
         <button id="downloadQrBtn" type="button"
-                class="accent-btn w-full max-w-[340px] mt-5 py-3.5 px-5 rounded-2xl text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 cursor-pointer">
+                class="accent-btn w-full max-w-[340px] mt-4 py-3.5 px-5 rounded-2xl text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 cursor-pointer">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
           <span>ดาวน์โหลดภาพสำหรับปริ้น (PNG)</span>
         </button>
-        <p class="text-[11px] text-slate-400 mt-2 text-center">
-          เหมาะสำหรับปริ้นขนาด 4×6 นิ้ว, 5×7 นิ้ว หรือ A4 ใส่กรอบรูปตั้งโต๊ะ
-        </p>
       </section>
     </div>
 
-    <!-- SECTION 3: BULK MEDIA MANAGER -->
-    <section class="glass-panel rounded-3xl p-5 sm:p-6">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <!-- SECTION 3: GALLERY STUDIO SETTINGS (A2, A3, B1, B2, B5) -->
+    <section class="glass-panel rounded-3xl p-5 sm:p-6 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <h2 class="text-lg font-bold flex items-center gap-2">
             <span class="w-2 h-2 rounded-full" style="background: var(--accent); box-shadow: 0 0 12px var(--accent);"></span>
-            จัดการรูปภาพและวิดีโอ (Bulk Upload)
+            สตูดิโอตกแต่งหน้าแกลเลอรี (ธีม, พื้นหลัง, รูปทรง, สไลด์, เพลง & ความปลอดภัย)
           </h2>
-          <p class="text-xs text-slate-400 mt-0.5">อัปโหลดพร้อมกันได้หลายไฟล์ แก้ไขคำบรรยาย หรือลบได้ทันที</p>
+          <p class="text-xs text-slate-400 mt-0.5">ตั้งค่าหน้าตาแกลเลอรีที่ผู้ชมเห็นเวลาสแกน QR Code ได้อิสระทุกจุด</p>
+        </div>
+        <button id="saveStudioBtn" type="button"
+                class="accent-btn px-5 py-2.5 rounded-2xl text-xs font-semibold text-slate-950 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+          <span>บันทึกการตั้งค่าสตูดิโอ</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- LEFT COL: BACKGROUND + CARD SHAPE + FRAME + VIEW MODE -->
+        <div class="space-y-5">
+          <!-- Background Theme -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">1. พื้นหลังหน้าแกลเลอรี</h3>
+              <span class="text-[11px] text-cyan-300" id="bgModeLabel">อวกาศนีออน</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="bgModePicker">
+              <button type="button" data-bg-mode="pure_black" class="option-chip px-3 py-2 rounded-xl text-xs font-medium text-left flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 rounded-full bg-black border border-white/30 shrink-0"></span>
+                <span>ดำสนิท OLED</span>
+              </button>
+              <button type="button" data-bg-mode="space" class="option-chip active px-3 py-2 rounded-xl text-xs font-medium text-left flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 rounded-full bg-gradient-to-br from-cyan-400 to-indigo-900 shrink-0"></span>
+                <span>อวกาศนีออน</span>
+              </button>
+              <button type="button" data-bg-mode="light" class="option-chip px-3 py-2 rounded-xl text-xs font-medium text-left flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 rounded-full bg-slate-100 border border-slate-400 shrink-0"></span>
+                <span>สว่างมินิมอล</span>
+              </button>
+              <button type="button" data-bg-mode="custom_image" class="option-chip px-3 py-2 rounded-xl text-xs font-medium text-left flex items-center gap-2 cursor-pointer">
+                <span>🖼️</span>
+                <span>รูปพื้นหลังเอง</span>
+              </button>
+              <button type="button" data-bg-mode="custom_video" class="option-chip px-3 py-2 rounded-xl text-xs font-medium text-left flex items-center gap-2 cursor-pointer">
+                <span>🎬</span>
+                <span>วิดีโอพื้นหลังเอง</span>
+              </button>
+            </div>
+
+            <!-- Custom BG Uploader (Photo or Video 100% on R2) -->
+            <div class="pt-2 border-t border-white/10 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs text-slate-300 min-w-0">
+                  <span class="text-slate-400">ไฟล์พื้นหลังของคุณ: </span>
+                  <span id="customBgStatus" class="text-cyan-300 font-medium">ยังไม่ได้อัปโหลด</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label for="bgFileInput"
+                         class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/15 cursor-pointer transition">
+                    อัปโหลดรูป / วิดีโอพื้นหลัง
+                  </label>
+                  <input id="bgFileInput" type="file" accept="image/*,video/*" class="hidden" />
+                  <button id="deleteBgBtn" type="button"
+                          class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 cursor-pointer transition">
+                    ลบพื้นหลัง
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dim & Blur Sliders -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>ความมืดฉากหลัง (Dim)</span>
+                    <span id="bgDimVal" class="font-mono text-cyan-300">45%</span>
+                  </div>
+                  <input id="bgDimInput" type="range" min="0" max="85" value="45" class="w-full accent-cyan-400 cursor-pointer" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>ความเบลอฉากหลัง (Blur)</span>
+                    <span id="bgBlurVal" class="font-mono text-cyan-300">4px</span>
+                  </div>
+                  <input id="bgBlurInput" type="range" min="0" max="24" value="4" class="w-full accent-cyan-400 cursor-pointer" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Shape Selector (A2) -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <h3 class="text-sm font-semibold text-white">2. รูปทรงการโชว์รูปและวิดีโอ</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cardShapePicker">
+              <button type="button" data-shape="rounded" class="option-chip active px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-cyan-300/80 shape-icon-rounded shrink-0"></span>
+                <span>สี่เหลี่ยมโค้ง</span>
+              </button>
+              <button type="button" data-shape="circle" class="option-chip px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-cyan-300/80 shape-icon-circle shrink-0"></span>
+                <span>วงกลม</span>
+              </button>
+              <button type="button" data-shape="hexagon" class="option-chip px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-cyan-300/80 shape-icon-hexagon shrink-0"></span>
+                <span>หกเหลี่ยม</span>
+              </button>
+              <button type="button" data-shape="heart" class="option-chip px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-rose-400 shape-icon-heart shrink-0"></span>
+                <span>หัวใจ</span>
+              </button>
+              <button type="button" data-shape="diamond" class="option-chip px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-indigo-400 shape-icon-diamond shrink-0"></span>
+                <span>เพชร</span>
+              </button>
+              <button type="button" data-shape="polaroid" class="option-chip px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span class="w-4 h-4 bg-white border-b-4 border-slate-300 rounded-[2px] shrink-0"></span>
+                <span>โพลารอยด์</span>
+              </button>
+              <button type="button" data-shape="mixed" class="option-chip col-span-2 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer">
+                <span>✨</span>
+                <span>ผสมอิสระ (วงกลม+หกเหลี่ยม+โค้ง)</span>
+              </button>
+            </div>
+
+            <!-- Frame Style -->
+            <div class="pt-2 border-t border-white/10">
+              <p class="text-[11px] text-slate-400 mb-2">สไตล์ขอบการ์ด</p>
+              <div class="grid grid-cols-3 gap-2" id="frameStylePicker">
+                <button type="button" data-frame="neon" class="option-chip active py-2 rounded-xl text-xs font-medium cursor-pointer">เรืองแสงนีออน</button>
+                <button type="button" data-frame="glass" class="option-chip py-2 rounded-xl text-xs font-medium cursor-pointer">กระจกใสบาง</button>
+                <button type="button" data-frame="frameless" class="option-chip py-2 rounded-xl text-xs font-medium cursor-pointer">ไร้ขอบลอยตัว</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Default View & Slideshow Speed (A3) -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <h3 class="text-sm font-semibold text-white">3. โหมดหน้าแรก & สไลด์โชว์</h3>
+            <div class="grid grid-cols-3 gap-2" id="defaultViewPicker">
+              <button type="button" data-view="spatial" class="option-chip active py-2 rounded-xl text-xs font-medium cursor-pointer">🌌 3D อวกาศ</button>
+              <button type="button" data-view="slideshow" class="option-chip py-2 rounded-xl text-xs font-medium cursor-pointer">🎞️ รูปสไลด์</button>
+              <button type="button" data-view="grid" class="option-chip py-2 rounded-xl text-xs font-medium cursor-pointer">⊞ ตาราง</button>
+            </div>
+            <div class="flex items-center justify-between gap-3 pt-1">
+              <span class="text-xs text-slate-400">ความเร็วสไลด์อัตโนมัติ (ต่อภาพ)</span>
+              <div class="flex gap-1.5" id="slideIntervalPicker">
+                <button type="button" data-interval="3" class="option-chip px-3 py-1 rounded-lg text-xs font-mono cursor-pointer">3 วิ</button>
+                <button type="button" data-interval="5" class="option-chip active px-3 py-1 rounded-lg text-xs font-mono cursor-pointer">5 วิ</button>
+                <button type="button" data-interval="8" class="option-chip px-3 py-1 rounded-lg text-xs font-mono cursor-pointer">8 วิ</button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- Filter Pills -->
+        <!-- RIGHT COL: BACKGROUND MUSIC (B1) + PRIVACY PIN (B2) + REACTIONS & GUESTBOOK (B5) -->
+        <div class="space-y-5">
+          <!-- Background Music (B1) -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">4. เพลงประกอบอัลบั้ม (MP3 / M4A)</h3>
+              <span class="text-[11px] text-slate-400">เปิดคลอในหน้าแกลเลอรี</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="musicStatus" class="text-xs text-slate-300 truncate max-w-[220px]">ยังไม่มีเพลงประกอบ</span>
+              <div class="flex items-center gap-2">
+                <label for="musicFileInput"
+                       class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/15 cursor-pointer transition">
+                  🎵 อัปโหลดเพลง
+                </label>
+                <input id="musicFileInput" type="file" accept="audio/*" class="hidden" />
+                <button id="deleteMusicBtn" type="button"
+                        class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 cursor-pointer transition">
+                  ลบเพลง
+                </button>
+              </div>
+            </div>
+            <audio id="adminMusicPreview" controls class="hidden w-full h-9 rounded-lg"></audio>
+          </div>
+
+          <!-- Privacy PIN Lock (B2) -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">5. รหัส PIN ล็อกอัลบั้มส่วนตัว</h3>
+                <p class="text-[11px] text-slate-400">ป้องกันคนนอกเปิดดูรูป หากเปิดใช้งานจะต้องใส่รหัส 4-6 หลักก่อน</p>
+              </div>
+              <label class="inline-flex items-center cursor-pointer shrink-0">
+                <input id="pinEnabledToggle" type="checkbox" class="sr-only peer" />
+                <div class="w-11 h-6 bg-white/15 rounded-full peer peer-checked:bg-cyan-400 relative after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="pinCodeInput" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6"
+                     placeholder="ตั้งรหัสตัวเลข 4-6 หลัก (เช่น 1234)"
+                     class="glass-input flex-1 px-3.5 py-2 rounded-xl text-sm text-white font-mono tracking-widest" />
+              <button id="savePinBtn" type="button"
+                      class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/12 hover:bg-white/20 border border-white/15 text-white transition cursor-pointer shrink-0">
+                🔒 บันทึกรหัส PIN
+              </button>
+            </div>
+            <p id="pinStatusHint" class="text-[11px] text-slate-400">สถานะปัจจุบัน: เปิดเป็นสาธารณะ (ไม่มีรหัสล็อก)</p>
+          </div>
+
+          <!-- Reactions & Guestbook Moderation (B5) -->
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-3">
+            <h3 class="text-sm font-semibold text-white">6. ปุ่มกดหัวใจ & สมุดเยี่ยมฝากข้อความ</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-black/30 border border-white/10 cursor-pointer">
+                <span class="text-xs text-slate-200">❤️ เปิดให้กดหัวใจรูป</span>
+                <input id="reactionsEnabledToggle" type="checkbox" checked class="accent-cyan-400 w-4 h-4 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-black/30 border border-white/10 cursor-pointer">
+                <span class="text-xs text-slate-200">💬 เปิดสมุดเยี่ยมอวยพร</span>
+                <input id="guestbookEnabledToggle" type="checkbox" checked class="accent-cyan-400 w-4 h-4 cursor-pointer" />
+              </label>
+            </div>
+
+            <!-- Guestbook Moderation List -->
+            <div class="pt-2 border-t border-white/10">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-slate-300">ข้อความในสมุดเยี่ยม (<span id="guestbookCount">0</span>)</span>
+              </div>
+              <div id="adminGuestbookList" class="max-h-44 overflow-y-auto space-y-2 pr-1">
+                <p class="text-xs text-slate-500 text-center py-3">ยังไม่มีข้อความจากผู้เยี่ยมชม</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: BULK MEDIA MANAGER (B3 TAGS + B4 PIN & REORDER + R2 100%) -->
+    <section class="glass-panel rounded-3xl p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full" style="background: var(--accent); box-shadow: 0 0 12px var(--accent);"></span>
+            จัดการรูปภาพและวิดีโอ (อัปโหลด 100% + ปักหมุด + เรียงลำดับ + แท็กอัลบั้ม)
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">ปักหมุดรูปเด่นให้อยู่หน้าแรก สลับลำดับซ้าย-ขวา หรือจัดหมวดอัลบั้มย่อยได้ทันที</p>
+        </div>
+
+        <!-- Type Filter Pills -->
         <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-black/40 border border-white/10 self-start">
           <button type="button" data-filter="all" class="media-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-white/15 text-white transition cursor-pointer">
             ทั้งหมด (<span id="countAll">0</span>)
@@ -420,8 +714,19 @@
         </div>
       </div>
 
+      <!-- Album Tag input before bulk upload (B3) -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 mb-4 p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+        <label for="uploadAlbumTagInput" class="text-xs font-medium text-slate-300 shrink-0">🏷️ แท็กหมวดหมู่อัลบั้มสำหรับไฟล์ที่กำลังจะอัปโหลด (ไม่บังคับ):</label>
+        <input id="uploadAlbumTagInput" type="text" maxlength="40"
+               placeholder="เช่น ทริปญี่ปุ่น, ครอบครัว, วันเกิด"
+               class="glass-input flex-1 px-3 py-1.5 rounded-xl text-xs text-white placeholder-slate-500" />
+      </div>
+
+      <!-- Dynamic Collection Tag Filters -->
+      <div id="adminTagFilterRow" class="hidden flex flex-wrap items-center gap-1.5 mb-4"></div>
+
       <!-- Drag & Drop Upload Zone -->
-      <div id="dropzone" class="dropzone rounded-3xl p-6 sm:p-8 text-center cursor-pointer mb-6">
+      <div id="dropzone" class="dropzone rounded-3xl p-6 sm:p-7 text-center cursor-pointer mb-6">
         <input id="mediaFileInput" type="file" accept="image/*,video/*" multiple class="hidden" />
         <div class="mx-auto w-12 h-12 rounded-2xl flex items-center justify-center mb-3"
              style="background: rgba(var(--accent-rgb), 0.16); color: var(--accent);">
@@ -456,14 +761,25 @@
     </section>
   </main>
 
-  <!-- Edit Caption Modal -->
+  <!-- Edit Caption & Album Tag Modal -->
   <div id="captionModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
     <div class="glass-panel w-full max-w-md rounded-3xl p-6">
-      <h3 class="text-base font-bold mb-1">แก้ไขคำบรรยาย</h3>
-      <p class="text-xs text-slate-400 mb-4">คำบรรยายจะแสดงเมื่อผู้ชมแตะดูภาพหรือวิดีโอแบบเต็มจอ</p>
-      <textarea id="editCaptionTextarea" rows="3" maxlength="200"
-                placeholder="ใส่คำบรรยายความทรงจำนี้..."
-                class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm text-white resize-none mb-4"></textarea>
+      <h3 class="text-base font-bold mb-1">แก้ไขคำบรรยาย & หมวดหมู่อัลบั้ม</h3>
+      <p class="text-xs text-slate-400 mb-4">คำบรรยายและแท็กจะแสดงบนหน้าแกลเลอรีและสไลด์โชว์</p>
+      <div class="space-y-3 mb-4">
+        <div>
+          <label for="editAlbumTagInput" class="block text-xs font-medium text-slate-300 mb-1">หมวดหมู่อัลบั้มย่อย (Tag)</label>
+          <input id="editAlbumTagInput" type="text" maxlength="40"
+                 placeholder="เช่น ทริปทะเล, ครอบครัว (เว้นว่างได้)"
+                 class="glass-input w-full px-3.5 py-2 rounded-xl text-sm text-white" />
+        </div>
+        <div>
+          <label for="editCaptionTextarea" class="block text-xs font-medium text-slate-300 mb-1">คำบรรยาย (Caption)</label>
+          <textarea id="editCaptionTextarea" rows="3" maxlength="300"
+                    placeholder="ใส่คำบรรยายความทรงจำนี้..."
+                    class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm text-white resize-none"></textarea>
+        </div>
+      </div>
       <div class="flex justify-end gap-2">
         <button id="cancelCaptionBtn" type="button"
                 class="px-4 py-2.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">
@@ -471,7 +787,7 @@
         </button>
         <button id="saveCaptionBtn" type="button"
                 class="accent-btn px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-950 cursor-pointer">
-          บันทึกคำบรรยาย
+          บันทึกการแก้ไข
         </button>
       </div>
     </div>
@@ -483,38 +799,72 @@
   <script>
     // =========================================================================
     // [ตั้งค่า DARKCHAT AUTH + HOLOFRAM DB + CLOUDFLARE WORKER R2 API]
-    // - ล็อกอินด้วย DarkChat Project (JWT ถูกส่งไปตรวจที่ Cloudflare Worker ทุกครั้ง)
-    // - อ่านข้อมูลจาก HoloFram Supabase / เขียนข้อมูล + อัปโหลดไฟล์คุณภาพ 100% ผ่าน Worker -> R2
     // =========================================================================
     const DARKCHAT_SUPABASE_URL = 'https://ealxfgjuiwoewwxxyppu.supabase.co';
     const DARKCHAT_SUPABASE_ANON_KEY = 'sb_publishable_E3FljLn7ipcoNzfXds3T9A_o4pj4d7z';
-
     const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
     const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
-
     const WORKER_API_URL = 'https://holofram-api.bossrachun96.workers.dev';
 
-    const isSupabaseConfigured = Boolean(
-      DARKCHAT_SUPABASE_URL && DARKCHAT_SUPABASE_ANON_KEY && HOLOFRAM_SUPABASE_URL && HOLOFRAM_SUPABASE_ANON_KEY
-    );
-
     const urlParams = new URLSearchParams(window.location.search);
-    const isDemoMode = !isSupabaseConfigured || urlParams.get('demo') === '1';
+    const isDemoMode = urlParams.get('demo') === '1';
 
-    const darkChatClient = isSupabaseConfigured
-      ? window.supabase.createClient(DARKCHAT_SUPABASE_URL, DARKCHAT_SUPABASE_ANON_KEY, {
-          auth: { storageKey: 'holofram-darkchat-auth' },
-        })
-      : null;
+    const darkChatClient = window.supabase.createClient(DARKCHAT_SUPABASE_URL, DARKCHAT_SUPABASE_ANON_KEY, {
+      auth: { storageKey: 'holofram-darkchat-auth' },
+    });
 
-    const holoFramClient = isSupabaseConfigured
-      ? window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        })
-      : null;
+    const DEFAULT_SETTINGS = {
+      bg_mode: 'space',
+      bg_url: '',
+      bg_storage_path: '',
+      bg_dim: 45,
+      bg_blur: 4,
+      card_shape: 'rounded',
+      frame_style: 'neon',
+      default_view: 'spatial',
+      slideshow_interval: 5,
+      music_url: '',
+      music_storage_path: '',
+      music_title: '',
+      pin_enabled: false,
+      guestbook_enabled: true,
+      reactions_enabled: true,
+      qr_template: 'white',
+      qr_cover_url: '',
+      qr_cover_storage_path: '',
+    };
 
+    let currentUser = null;
+    let currentProfile = {
+      id: 'demo-boss',
+      username: 'boss',
+      display_name: 'บอส',
+      bio: 'รวบรวมความทรงจำสุดพิเศษ ทริปท่องเที่ยว และช่วงเวลาดีๆ ที่อยากเก็บไว้ในกรอบรูปนี้',
+      avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85',
+      accent_color: '#22d3ee',
+      qr_caption: 'สแกนดูรูปและวิดีโอทั้งหมดของ บอส',
+      gallery_settings: { ...DEFAULT_SETTINGS },
+    };
+    let studioSettings = { ...DEFAULT_SETTINGS };
+    let mediaItems = [];
+    let guestbookEntries = [];
+    let currentFilter = 'all';
+    let currentTagFilter = '';
+    let editingMediaId = null;
+
+    const DEMO_MEDIA = [
+      { id: 'demo-1', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80', file_type: 'image', caption: 'แสงเช้ากลางหุบเขา สวยจนลืมหายใจ', album_tag: 'ทริปธรรมชาติ', is_pinned: true, sort_order: 1, likes_count: 14, created_at: new Date().toISOString() },
+      { id: 'demo-2', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80', file_type: 'image', caption: 'คืนที่ดาวเต็มท้องฟ้า', album_tag: 'ทริปธรรมชาติ', is_pinned: false, sort_order: 2, likes_count: 9, created_at: new Date(Date.now() - 3600000).toISOString() },
+      { id: 'demo-3', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', file_type: 'video', caption: 'คลิปสั้นเก็บโมเมนต์ดอกไม้บาน', album_tag: 'วิดีโอสั้น', is_pinned: false, sort_order: 3, likes_count: 7, created_at: new Date(Date.now() - 7200000).toISOString() },
+      { id: 'demo-4', file_url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=900&q=80', file_type: 'image', caption: 'ทริปถ่ายรูปยามเย็น', album_tag: 'ไลฟ์สไตล์', is_pinned: false, sort_order: 4, likes_count: 5, created_at: new Date(Date.now() - 10800000).toISOString() },
+    ];
+
+    const DEMO_GUESTBOOK = [
+      { id: 'gb-1', author_name: 'น้องมิว', message: 'รูปสวยมากเลยครับ กรอบ 3D ล้ำสุดๆ!', created_at: new Date(Date.now() - 1800000).toISOString() },
+    ];
+
+    // API Helpers
     async function getAccessToken() {
-      if (!darkChatClient) return null;
       const { data: { session }, error } = await darkChatClient.auth.getSession();
       if (error || !session?.access_token) {
         window.location.replace('index.html');
@@ -551,9 +901,9 @@
           xhr.setRequestHeader('Authorization', `Bearer ${token}`);
           xhr.setRequestHeader(
             'Content-Type',
-            file.type || (file.name.match(/\.(mp4|mov|webm|mkv)$/i) ? 'video/mp4' : 'image/jpeg')
+            file.type || (file.name.match(/\.(mp3|m4a|wav|ogg)$/i) ? 'audio/mpeg' : file.name.match(/\.(mp4|mov|webm|mkv)$/i) ? 'video/mp4' : 'image/jpeg')
           );
-          xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'memory'));
+          xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'asset'));
           if (extraHeaders) {
             Object.entries(extraHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
           }
@@ -564,70 +914,17 @@
           };
           xhr.onload = () => {
             let data = {};
-            try {
-              data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-            } catch {}
-            if (xhr.status >= 200 && xhr.status < 300) {
-              resolve(data);
-            } else {
-              reject(new Error(data.error || `อัปโหลดล้มเหลว (${xhr.status})`));
-            }
+            try { data = xhr.responseText ? JSON.parse(xhr.responseText) : {}; } catch {}
+            if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+            else reject(new Error(data.error || `อัปโหลดล้มเหลว (${xhr.status})`));
           };
           xhr.onerror = () => reject(new Error('เชื่อมต่อเซิร์ฟเวอร์อัปโหลดไม่สำเร็จ'));
-          // ส่งไฟล์ต้นฉบับ 100% แบบ Raw Binary (ห้ามบีบอัดหรือลดคุณภาพ)
           xhr.send(file);
         } catch (err) {
           reject(err);
         }
       });
     }
-
-    // App State
-    let currentUser = null;
-    let currentProfile = {
-      id: 'demo-boss',
-      username: 'boss',
-      display_name: 'บอส',
-      bio: 'รวบรวมความทรงจำสุดพิเศษ ทริปท่องเที่ยว และช่วงเวลาดีๆ ที่อยากเก็บไว้ในกรอบรูปนี้',
-      avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85',
-      accent_color: '#22d3ee',
-      qr_caption: 'สแกนดูรูปและวิดีโอทั้งหมดของ บอส',
-    };
-    let mediaItems = [];
-    let currentFilter = 'all';
-    let editingMediaId = null;
-
-    // Demo Initial Media
-    const DEMO_MEDIA = [
-      {
-        id: 'demo-1',
-        file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80',
-        file_type: 'image',
-        caption: 'แสงเช้ากลางหุบเขา สวยจนลืมหายใจ',
-        created_at: new Date().toISOString(),
-      },
-      {
-        id: 'demo-2',
-        file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80',
-        file_type: 'image',
-        caption: 'คืนที่ดาวเต็มท้องฟ้า',
-        created_at: new Date(Date.now() - 3600000).toISOString(),
-      },
-      {
-        id: 'demo-3',
-        file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-        file_type: 'video',
-        caption: 'คลิปสั้นเก็บโมเมนต์ดอกไม้บาน',
-        created_at: new Date(Date.now() - 7200000).toISOString(),
-      },
-      {
-        id: 'demo-4',
-        file_url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=900&q=80',
-        file_type: 'image',
-        caption: 'ทริปถ่ายรูปยามเย็น',
-        created_at: new Date(Date.now() - 10800000).toISOString(),
-      },
-    ];
 
     // DOM Elements
     const avatarPreview = document.getElementById('avatarPreview');
@@ -643,11 +940,18 @@
     const openPublicLinkBtn = document.getElementById('openPublicLinkBtn');
     const headerViewGalleryBtn = document.getElementById('headerViewGalleryBtn');
     const headerUserSubtitle = document.getElementById('headerUserSubtitle');
+    const printablePosterPreview = document.getElementById('printablePosterPreview');
+    const posterPhotoWrap = document.getElementById('posterPhotoWrap');
+    const posterPhotoInner = document.getElementById('posterPhotoInner');
     const posterAvatarImg = document.getElementById('posterAvatarImg');
     const posterNameOverlay = document.getElementById('posterNameOverlay');
     const posterHandleOverlay = document.getElementById('posterHandleOverlay');
     const posterCaptionText = document.getElementById('posterCaptionText');
+    const posterBrandFooter = document.getElementById('posterBrandFooter');
+    const posterQrBorder = document.getElementById('posterQrBorder');
     const qrPreviewBox = document.getElementById('qrPreviewBox');
+    const qrCoverStatus = document.getElementById('qrCoverStatus');
+    const resetQrCoverBtn = document.getElementById('resetQrCoverBtn');
     const dropzone = document.getElementById('dropzone');
     const mediaFileInput = document.getElementById('mediaFileInput');
     const uploadProgressWrap = document.getElementById('uploadProgressWrap');
@@ -694,6 +998,10 @@
       }, 3200);
     }
 
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     function getPublicGalleryUrl(username) {
       const cleanUser = (username || 'boss').trim().toLowerCase();
       const base = new URL('gallery.html', window.location.href);
@@ -709,20 +1017,44 @@
       return `${baseCap}ของ ${name}`;
     }
 
+    function getPosterCoverSrc() {
+      return (
+        studioSettings.qr_cover_url ||
+        currentProfile.avatar_url ||
+        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85'
+      );
+    }
+
     function syncPreviewUI() {
       const displayName = displayNameInput.value.trim() || currentProfile.display_name || 'My Gallery';
       const username = usernameInput.value.trim().toLowerCase() || currentProfile.username || 'user';
       const qrCaption = qrCaptionInput.value.trim() || 'สแกนดูรูปและวิดีโอทั้งหมด';
       const publicUrl = getPublicGalleryUrl(username);
-      const avatarSrc =
-        currentProfile.avatar_url ||
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85';
+      const avatarSrc = currentProfile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=800&q=85';
+      const coverSrc = getPosterCoverSrc();
+      const tpl = studioSettings.qr_template || 'white';
 
       avatarPreview.src = avatarSrc;
-      posterAvatarImg.src = avatarSrc;
+      posterAvatarImg.src = coverSrc;
       posterNameOverlay.textContent = displayName;
       posterHandleOverlay.textContent = `@${username}`;
       posterCaptionText.textContent = getPosterCaptionText(qrCaption, displayName);
+
+      // Apply QR Poster Template Visual Preview
+      printablePosterPreview.className = `qr-poster-frame tpl-${tpl} flex flex-col select-none`;
+      const isDarkTpl = tpl === 'oled_dark' || tpl === 'cyber_neon';
+      posterCaptionText.className = `mt-2.5 font-semibold text-[13px] leading-snug line-clamp-2 ${isDarkTpl ? 'text-white' : 'text-slate-900'}`;
+      posterBrandFooter.className = `mt-1 text-[10px] tracking-[0.18em] uppercase font-semibold ${tpl === 'cyber_neon' ? 'text-cyan-300' : isDarkTpl ? 'text-slate-400' : 'text-slate-400'}`;
+      posterPhotoInner.className = `relative w-full h-full overflow-hidden shadow-md bg-slate-900 ${tpl === 'polaroid' ? 'rounded-[6px]' : 'rounded-[20px]'}`;
+      posterQrBorder.className = `p-2 rounded-2xl bg-white shadow-sm ${tpl === 'cyber_neon' ? 'border-2 border-cyan-400' : isDarkTpl ? 'border border-white/25' : 'border border-slate-200'}`;
+
+      if (studioSettings.qr_cover_url) {
+        qrCoverStatus.textContent = 'ภาพปกการ์ด: ใช้รูปปกที่กำหนดเอง ✓';
+        resetQrCoverBtn.classList.remove('hidden');
+      } else {
+        qrCoverStatus.textContent = 'ภาพปกการ์ด: ใช้รูปโปรไฟล์';
+        resetQrCoverBtn.classList.add('hidden');
+      }
 
       publicLinkInput.value = publicUrl;
       openPublicLinkBtn.href = `gallery.html?u=${encodeURIComponent(username)}`;
@@ -743,14 +1075,114 @@
       }
     }
 
-    // Initialize Admin Page (DarkChat Auth -> Worker Ensure Profile -> HoloFram Media)
+    const BG_MODE_NAMES = {
+      pure_black: 'ดำสนิท OLED (#000000)',
+      space: 'อวกาศนีออน',
+      light: 'สว่างมินิมอล',
+      custom_image: 'รูปพื้นหลังของคุณ',
+      custom_video: 'วิดีโอพื้นหลังของคุณ',
+    };
+
+    function syncStudioControlsUI() {
+      // Background Mode
+      document.querySelectorAll('#bgModePicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.bgMode === studioSettings.bg_mode);
+      });
+      document.getElementById('bgModeLabel').textContent = BG_MODE_NAMES[studioSettings.bg_mode] || 'อวกาศนีออน';
+
+      // Custom BG status
+      const bgStatus = document.getElementById('customBgStatus');
+      const delBgBtn = document.getElementById('deleteBgBtn');
+      if (studioSettings.bg_url) {
+        bgStatus.textContent = studioSettings.bg_mode === 'custom_video' ? 'วิดีโอพื้นหลัง 100% บน R2 ✓' : 'รูปพื้นหลัง 100% บน R2 ✓';
+        delBgBtn.classList.remove('hidden');
+      } else {
+        bgStatus.textContent = 'ยังไม่ได้อัปโหลด';
+        delBgBtn.classList.add('hidden');
+      }
+
+      // Dim & Blur
+      const dim = Number(studioSettings.bg_dim ?? 45);
+      const blur = Number(studioSettings.bg_blur ?? 4);
+      document.getElementById('bgDimInput').value = dim;
+      document.getElementById('bgDimVal').textContent = `${dim}%`;
+      document.getElementById('bgBlurInput').value = blur;
+      document.getElementById('bgBlurVal').textContent = `${blur}px`;
+
+      // Card Shape
+      document.querySelectorAll('#cardShapePicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.shape === studioSettings.card_shape);
+      });
+
+      // Frame Style
+      document.querySelectorAll('#frameStylePicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.frame === studioSettings.frame_style);
+      });
+
+      // Default View
+      document.querySelectorAll('#defaultViewPicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === studioSettings.default_view);
+      });
+
+      // Slideshow Interval
+      document.querySelectorAll('#slideIntervalPicker button').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.interval) === Number(studioSettings.slideshow_interval || 5));
+      });
+
+      // QR Template
+      document.querySelectorAll('#qrTemplatePicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.qrTpl === (studioSettings.qr_template || 'white'));
+      });
+
+      // Music (B1)
+      const musicStatus = document.getElementById('musicStatus');
+      const deleteMusicBtn = document.getElementById('deleteMusicBtn');
+      const audioPreview = document.getElementById('adminMusicPreview');
+      if (studioSettings.music_url) {
+        musicStatus.textContent = `🎵 ${studioSettings.music_title || 'เพลงประกอบอัลบั้ม'}`;
+        deleteMusicBtn.classList.remove('hidden');
+        audioPreview.src = studioSettings.music_url;
+        audioPreview.classList.remove('hidden');
+      } else {
+        musicStatus.textContent = 'ยังไม่มีเพลงประกอบ';
+        deleteMusicBtn.classList.add('hidden');
+        audioPreview.classList.add('hidden');
+        audioPreview.removeAttribute('src');
+      }
+
+      // Privacy PIN (B2)
+      document.getElementById('pinEnabledToggle').checked = Boolean(studioSettings.pin_enabled);
+      document.getElementById('pinStatusHint').textContent = studioSettings.pin_enabled
+        ? '🔒 สถานะปัจจุบัน: ล็อกด้วยรหัส PIN แล้ว (ต้องกรอกรหัสก่อนดูรูป)'
+        : '🌐 สถานะปัจจุบัน: เปิดเป็นสาธารณะ (สแกนดูได้ทันที)';
+
+      // Reactions & Guestbook (B5)
+      document.getElementById('reactionsEnabledToggle').checked = studioSettings.reactions_enabled !== false;
+      document.getElementById('guestbookEnabledToggle').checked = studioSettings.guestbook_enabled !== false;
+
+      syncPreviewUI();
+    }
+
+    function hydrateFormFromProfile() {
+      studioSettings = { ...DEFAULT_SETTINGS, ...(currentProfile.gallery_settings || {}) };
+      displayNameInput.value = currentProfile.display_name || '';
+      usernameInput.value = currentProfile.username || '';
+      bioInput.value = currentProfile.bio || '';
+      qrCaptionInput.value = currentProfile.qr_caption || 'สแกนดูรูปและวิดีโอทั้งหมด';
+      applyAccentColor(currentProfile.accent_color || '#22d3ee');
+      syncStudioControlsUI();
+    }
+
+    // Initialize Admin Page
     async function initAdmin() {
       if (isDemoMode) {
         document.getElementById('demoBadge').classList.remove('hidden');
         document.getElementById('demoModeNotice').classList.remove('hidden');
         mediaItems = [...DEMO_MEDIA];
+        guestbookEntries = [...DEMO_GUESTBOOK];
         hydrateFormFromProfile();
         renderMediaGrid();
+        renderGuestbookList();
         return;
       }
 
@@ -762,7 +1194,6 @@
         }
         currentUser = session.user;
 
-        // ดึงหรือสร้างโปรไฟล์ HoloFram อัตโนมัติผ่าน Cloudflare Worker (ตรวจ DarkChat JWT)
         const { profile } = await workerFetchJson('/api/profile/ensure', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -771,39 +1202,24 @@
 
         currentProfile = profile;
         hydrateFormFromProfile();
-        await loadMedia();
+        await loadOwnerData();
       } catch (err) {
         console.error(err);
         showToast(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
       }
     }
 
-    function hydrateFormFromProfile() {
-      displayNameInput.value = currentProfile.display_name || '';
-      usernameInput.value = currentProfile.username || '';
-      bioInput.value = currentProfile.bio || '';
-      qrCaptionInput.value = currentProfile.qr_caption || 'สแกนดูรูปและวิดีโอทั้งหมด';
-      applyAccentColor(currentProfile.accent_color || '#22d3ee');
-      syncPreviewUI();
-    }
-
-    async function loadMedia() {
+    async function loadOwnerData() {
       if (isDemoMode) {
         renderMediaGrid();
+        renderGuestbookList();
         return;
       }
-      const { data, error } = await holoFramClient
-        .from('media')
-        .select('*')
-        .eq('user_id', currentUser.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        showToast('ไม่สามารถโหลดรายการสื่อได้: ' + error.message, 'error');
-        return;
-      }
-      mediaItems = data || [];
+      const data = await workerFetchJson('/api/owner/data', { method: 'GET' });
+      mediaItems = Array.isArray(data.media) ? data.media : [];
+      guestbookEntries = Array.isArray(data.guestbook) ? data.guestbook : [];
       renderMediaGrid();
+      renderGuestbookList();
     }
 
     // Live Form Input Binding
@@ -827,6 +1243,305 @@
       btn.addEventListener('click', () => applyAccentColor(btn.dataset.color));
     });
 
+    // Studio Interactive Pickers
+    document.querySelectorAll('#bgModePicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.bg_mode = btn.dataset.bgMode;
+        syncStudioControlsUI();
+      });
+    });
+
+    document.getElementById('bgDimInput').addEventListener('input', (e) => {
+      studioSettings.bg_dim = Number(e.target.value);
+      document.getElementById('bgDimVal').textContent = `${studioSettings.bg_dim}%`;
+    });
+
+    document.getElementById('bgBlurInput').addEventListener('input', (e) => {
+      studioSettings.bg_blur = Number(e.target.value);
+      document.getElementById('bgBlurVal').textContent = `${studioSettings.bg_blur}px`;
+    });
+
+    document.querySelectorAll('#cardShapePicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.card_shape = btn.dataset.shape;
+        syncStudioControlsUI();
+      });
+    });
+
+    document.querySelectorAll('#frameStylePicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.frame_style = btn.dataset.frame;
+        syncStudioControlsUI();
+      });
+    });
+
+    document.querySelectorAll('#defaultViewPicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.default_view = btn.dataset.view;
+        syncStudioControlsUI();
+      });
+    });
+
+    document.querySelectorAll('#slideIntervalPicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.slideshow_interval = Number(btn.dataset.interval);
+        syncStudioControlsUI();
+      });
+    });
+
+    document.querySelectorAll('#qrTemplatePicker button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioSettings.qr_template = btn.dataset.qrTpl;
+        syncStudioControlsUI();
+      });
+    });
+
+    document.getElementById('reactionsEnabledToggle').addEventListener('change', (e) => {
+      studioSettings.reactions_enabled = e.target.checked;
+    });
+    document.getElementById('guestbookEnabledToggle').addEventListener('change', (e) => {
+      studioSettings.guestbook_enabled = e.target.checked;
+    });
+
+    // Save Studio Settings Button
+    document.getElementById('saveStudioBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('saveStudioBtn');
+      if (isDemoMode) {
+        currentProfile.gallery_settings = { ...studioSettings };
+        showToast('บันทึกการตั้งค่าสตูดิโอในโหมดพรีวิวแล้ว!');
+        return;
+      }
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span><span>กำลังบันทึก...</span>';
+      try {
+        const { profile } = await workerFetchJson('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gallery_settings: {
+              bg_mode: studioSettings.bg_mode,
+              bg_dim: studioSettings.bg_dim,
+              bg_blur: studioSettings.bg_blur,
+              card_shape: studioSettings.card_shape,
+              frame_style: studioSettings.frame_style,
+              default_view: studioSettings.default_view,
+              slideshow_interval: studioSettings.slideshow_interval,
+              qr_template: studioSettings.qr_template,
+              reactions_enabled: studioSettings.reactions_enabled,
+              guestbook_enabled: studioSettings.guestbook_enabled,
+            },
+          }),
+        });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('บันทึกการตั้งค่าสตูดิโอเรียบร้อยแล้ว!');
+      } catch (err) {
+        showToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>บันทึกการตั้งค่าสตูดิโอ</span>';
+      }
+    });
+
+    // Save Privacy PIN (B2)
+    document.getElementById('savePinBtn').addEventListener('click', async () => {
+      const enabled = document.getElementById('pinEnabledToggle').checked;
+      const pin = document.getElementById('pinCodeInput').value.trim();
+      if (enabled && pin && !/^[0-9]{4,6}$/.test(pin)) {
+        showToast('รหัส PIN ต้องเป็นตัวเลข 4-6 หลักเท่านั้น', 'error');
+        return;
+      }
+      if (enabled && !pin && !studioSettings.pin_enabled) {
+        showToast('กรุณากรอกรหัส PIN 4-6 หลักก่อนเปิดล็อก', 'error');
+        return;
+      }
+      if (isDemoMode) {
+        studioSettings.pin_enabled = enabled;
+        document.getElementById('pinCodeInput').value = '';
+        syncStudioControlsUI();
+        showToast(enabled ? 'เปิดล็อกรหัส PIN ในโหมดพรีวิวแล้ว!' : 'ปิดล็อกรหัส PIN แล้ว');
+        return;
+      }
+      const btn = document.getElementById('savePinBtn');
+      btn.disabled = true;
+      try {
+        const { profile } = await workerFetchJson('/api/profile/pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled, pin: pin || null }),
+        });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        document.getElementById('pinCodeInput').value = '';
+        syncStudioControlsUI();
+        showToast(enabled ? 'เปิดล็อกอัลบั้มด้วยรหัส PIN เรียบร้อยแล้ว!' : 'ปิดรหัส PIN แล้ว (เปิดเป็นสาธารณะ)');
+      } catch (err) {
+        showToast('ตั้งค่ารหัส PIN ไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Custom Background Upload / Delete (A2)
+    document.getElementById('bgFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+        showToast('รองรับเฉพาะไฟล์รูปภาพหรือวิดีโอเท่านั้น', 'error');
+        return;
+      }
+      if (file.size > 100 * 1024 * 1024) {
+        showToast('ไฟล์พื้นหลังใหญ่เกิน 100 MB', 'error');
+        return;
+      }
+      if (isDemoMode) {
+        studioSettings.bg_url = URL.createObjectURL(file);
+        studioSettings.bg_mode = file.type.startsWith('video/') ? 'custom_video' : 'custom_image';
+        syncStudioControlsUI();
+        showToast('อัปเดตพื้นหลังในโหมดพรีวิวแล้ว!');
+        e.target.value = '';
+        return;
+      }
+      const statusEl = document.getElementById('customBgStatus');
+      statusEl.textContent = 'กำลังอัปโหลดต้นฉบับ 100%...';
+      try {
+        const res = await uploadRawFileToWorker('/api/profile/asset/bg', file, null, (r) => {
+          statusEl.textContent = `กำลังอัปโหลด ${Math.round(r * 100)}%`;
+        });
+        currentProfile = res.profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('อัปโหลดพื้นหลังคุณภาพ 100% ขึ้น R2 เรียบร้อยแล้ว!');
+      } catch (err) {
+        showToast('อัปโหลดพื้นหลังไม่สำเร็จ: ' + err.message, 'error');
+        syncStudioControlsUI();
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('deleteBgBtn').addEventListener('click', async () => {
+      if (isDemoMode) {
+        studioSettings.bg_url = '';
+        studioSettings.bg_mode = 'pure_black';
+        syncStudioControlsUI();
+        showToast('ลบพื้นหลังในโหมดพรีวิวแล้ว');
+        return;
+      }
+      try {
+        const { profile } = await workerFetchJson('/api/profile/asset/bg', { method: 'DELETE' });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('ลบพื้นหลังออกจาก R2 เรียบร้อยแล้ว');
+      } catch (err) {
+        showToast('ลบพื้นหลังไม่สำเร็จ: ' + err.message, 'error');
+      }
+    });
+
+    // Background Music Upload / Delete (B1)
+    document.getElementById('musicFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('audio/')) {
+        showToast('กรุณาเลือกไฟล์เสียง (MP3, M4A, WAV, OGG) เท่านั้น', 'error');
+        return;
+      }
+      if (isDemoMode) {
+        studioSettings.music_url = URL.createObjectURL(file);
+        studioSettings.music_title = file.name.replace(/\.[^/.]+$/, '');
+        syncStudioControlsUI();
+        showToast('อัปโหลดเพลงประกอบในโหมดพรีวิวแล้ว!');
+        e.target.value = '';
+        return;
+      }
+      const statusEl = document.getElementById('musicStatus');
+      statusEl.textContent = 'กำลังอัปโหลดเพลง...';
+      try {
+        const res = await uploadRawFileToWorker('/api/profile/asset/music', file, null, (r) => {
+          statusEl.textContent = `กำลังอัปโหลดเพลง ${Math.round(r * 100)}%`;
+        });
+        currentProfile = res.profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('อัปโหลดเพลงประกอบขึ้น R2 เรียบร้อยแล้ว!');
+      } catch (err) {
+        showToast('อัปโหลดเพลงไม่สำเร็จ: ' + err.message, 'error');
+        syncStudioControlsUI();
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('deleteMusicBtn').addEventListener('click', async () => {
+      if (isDemoMode) {
+        studioSettings.music_url = '';
+        studioSettings.music_title = '';
+        syncStudioControlsUI();
+        showToast('ลบเพลงประกอบแล้ว');
+        return;
+      }
+      try {
+        const { profile } = await workerFetchJson('/api/profile/asset/music', { method: 'DELETE' });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('ลบเพลงประกอบออกจาก R2 เรียบร้อยแล้ว');
+      } catch (err) {
+        showToast('ลบเพลงไม่สำเร็จ: ' + err.message, 'error');
+      }
+    });
+
+    // Custom QR Poster Cover Upload / Reset (B6)
+    document.getElementById('qrCoverFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+        return;
+      }
+      if (isDemoMode) {
+        studioSettings.qr_cover_url = URL.createObjectURL(file);
+        syncStudioControlsUI();
+        showToast('อัปเดตรูปปกการ์ด QR ในโหมดพรีวิวแล้ว!');
+        e.target.value = '';
+        return;
+      }
+      qrCoverStatus.textContent = 'กำลังอัปโหลดรูปปกการ์ด...';
+      try {
+        const res = await uploadRawFileToWorker('/api/profile/asset/qr_cover', file, null, (r) => {
+          qrCoverStatus.textContent = `กำลังอัปโหลด ${Math.round(r * 100)}%`;
+        });
+        currentProfile = res.profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('อัปโหลดรูปปกการ์ด QR ขึ้น R2 แล้ว!');
+      } catch (err) {
+        showToast('อัปโหลดรูปปกไม่สำเร็จ: ' + err.message, 'error');
+        syncStudioControlsUI();
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    resetQrCoverBtn.addEventListener('click', async () => {
+      if (isDemoMode) {
+        studioSettings.qr_cover_url = '';
+        syncStudioControlsUI();
+        return;
+      }
+      try {
+        const { profile } = await workerFetchJson('/api/profile/asset/qr_cover', { method: 'DELETE' });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('รีเซ็ตกลับไปใช้รูปโปรไฟล์แล้ว');
+      } catch (err) {
+        showToast('รีเซ็ตไม่สำเร็จ: ' + err.message, 'error');
+      }
+    });
+
     // Copy Public Link
     document.getElementById('copyLinkBtn').addEventListener('click', async () => {
       try {
@@ -839,7 +1554,7 @@
       }
     });
 
-    // Avatar Upload (100% Original Quality -> Cloudflare Worker -> R2)
+    // Avatar Upload (100% Original Quality -> R2)
     avatarFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -847,9 +1562,7 @@
         showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
         return;
       }
-
       const previousAvatarUrl = currentProfile.avatar_url;
-      // Immediate local preview
       const localUrl = URL.createObjectURL(file);
       currentProfile.avatar_url = localUrl;
       syncPreviewUI();
@@ -864,7 +1577,6 @@
         const result = await uploadRawFileToWorker('/api/profile/avatar', file, null, (ratio) => {
           avatarUploadState.textContent = `กำลังอัปโหลด ${Math.round(ratio * 100)}%`;
         });
-
         currentProfile = result.profile || { ...currentProfile, avatar_url: result.file_url };
         syncPreviewUI();
         showToast('บันทึกรูปโปรไฟล์คุณภาพเต็ม 100% บน R2 เรียบร้อยแล้ว!');
@@ -879,7 +1591,7 @@
       }
     });
 
-    // Save Profile Settings (via Worker)
+    // Save Profile Form
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const saveBtn = document.getElementById('saveProfileBtn');
@@ -893,7 +1605,6 @@
         showToast('Username ต้องเป็นภาษาอังกฤษตัวเล็ก ตัวเลข _ หรือ - (2-32 ตัวอักษร)', 'error');
         return;
       }
-
       if (isDemoMode) {
         currentProfile = { ...currentProfile, username, display_name: displayName, bio, qr_caption: qrCaption, accent_color: accentColor };
         syncPreviewUI();
@@ -907,15 +1618,8 @@
         const { profile } = await workerFetchJson('/api/profile', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username,
-            display_name: displayName,
-            bio,
-            qr_caption: qrCaption,
-            accent_color: accentColor,
-          }),
+          body: JSON.stringify({ username, display_name: displayName, bio, qr_caption: qrCaption, accent_color: accentColor }),
         });
-
         currentProfile = profile || { ...currentProfile, username, display_name: displayName, bio, qr_caption: qrCaption, accent_color: accentColor };
         syncPreviewUI();
         showToast('บันทึกการตั้งค่าโปรไฟล์สำเร็จ!');
@@ -928,7 +1632,7 @@
     });
 
     // =========================================================================
-    // HIGH-RESOLUTION PRINTABLE QR POSTER GENERATOR (1200 x 1600 px PNG)
+    // HIGH-RESOLUTION PRINTABLE QR POSTER GENERATOR (1200 x 1600 px — 4 TEMPLATES)
     // =========================================================================
     function roundRectPath(ctx, x, y, w, h, r) {
       const radius = Math.min(r, w / 2, h / 2);
@@ -965,21 +1669,16 @@
           current = test;
         } else {
           if (current) lines.push(current);
-          // Handle long Thai strings without spaces
           if (ctx.measureText(word).width > maxWidth) {
             let chunk = '';
             for (const ch of word) {
               if (ctx.measureText(chunk + ch).width > maxWidth) {
                 lines.push(chunk);
                 chunk = ch;
-              } else {
-                chunk += ch;
-              }
+              } else chunk += ch;
             }
             current = chunk;
-          } else {
-            current = word;
-          }
+          } else current = word;
         }
       }
       if (current) lines.push(current);
@@ -1004,7 +1703,6 @@
 
       try {
         await document.fonts.ready;
-
         const W = 1200;
         const H = 1600;
         const canvas = document.createElement('canvas');
@@ -1017,63 +1715,76 @@
         const accent = accentColorInput.value || '#22d3ee';
         const captionFull = getPosterCaptionText(qrCaptionInput.value, displayName);
         const publicUrl = getPublicGalleryUrl(username);
+        const tpl = studioSettings.qr_template || 'white';
 
-        // 1. Crisp White Poster Background
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, W, H);
+        // 1. Background per Template
+        if (tpl === 'oled_dark') {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, W, H);
+        } else if (tpl === 'cyber_neon') {
+          const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+          bgGrad.addColorStop(0, '#050816');
+          bgGrad.addColorStop(0.55, '#0f172a');
+          bgGrad.addColorStop(1, '#04060d');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, W, H);
+          // Neon Outer Frame
+          ctx.save();
+          roundRectPath(ctx, 20, 20, W - 40, H - 40, 48);
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = accent;
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 32;
+          ctx.stroke();
+          ctx.restore();
+        } else if (tpl === 'polaroid') {
+          ctx.fillStyle = '#faf8f5';
+          ctx.fillRect(0, 0, W, H);
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, W, H);
+        }
 
-        // 2. Top Half: Large Rounded Owner Portrait
-        const pad = 54;
+        // 2. Top Portrait / Cover Photo
+        const pad = tpl === 'polaroid' ? 68 : 54;
         const photoX = pad;
         const photoY = pad;
         const photoW = W - pad * 2;
         const photoH = 850;
-        const photoRadius = 56;
+        const photoRadius = tpl === 'polaroid' ? 14 : 56;
 
         ctx.save();
         roundRectPath(ctx, photoX, photoY, photoW, photoH, photoRadius);
         ctx.clip();
-
-        // Dark fallback bg inside photo frame
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(photoX, photoY, photoW, photoH);
 
         try {
-          const avatarImg = await loadImageCORS(currentProfile.avatar_url || posterAvatarImg.src);
-          drawImageCover(ctx, avatarImg, photoX, photoY, photoW, photoH);
+          const coverImg = await loadImageCORS(getPosterCoverSrc());
+          drawImageCover(ctx, coverImg, photoX, photoY, photoW, photoH);
         } catch {
-          // Graceful gradient fallback if third-party image blocks CORS
           const grad = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
           grad.addColorStop(0, '#0f172a');
           grad.addColorStop(1, accent);
           ctx.fillStyle = grad;
           ctx.fillRect(photoX, photoY, photoW, photoH);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '700 180px Prompt, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(displayName.slice(0, 1).toUpperCase(), W / 2, photoY + photoH / 2);
         }
 
-        // Subtle dark gradient at bottom of portrait for name contrast
         const overlayGrad = ctx.createLinearGradient(0, photoY + photoH - 280, 0, photoY + photoH);
         overlayGrad.addColorStop(0, 'rgba(0,0,0,0)');
-        overlayGrad.addColorStop(1, 'rgba(2,6,23,0.78)');
+        overlayGrad.addColorStop(1, 'rgba(2,6,23,0.82)');
         ctx.fillStyle = overlayGrad;
         ctx.fillRect(photoX, photoY + photoH - 280, photoW, 280);
 
-        // Display name & handle on photo
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 62px Prompt, sans-serif';
         ctx.fillText(displayName, photoX + 46, photoY + photoH - 84);
-
         ctx.fillStyle = 'rgba(255,255,255,0.82)';
         ctx.font = '500 32px "Plus Jakarta Sans", Prompt, sans-serif';
         ctx.fillText(`@${username}`, photoX + 46, photoY + photoH - 38);
 
-        // Accent dot indicator
         ctx.beginPath();
         ctx.arc(photoX + photoW - 56, photoY + photoH - 64, 18, 0, Math.PI * 2);
         ctx.fillStyle = accent;
@@ -1081,15 +1792,13 @@
         ctx.lineWidth = 6;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
-
         ctx.restore();
 
-        // 3. Bottom Half: High-Resolution Crisp QR Code Box
+        // 3. High-Res QR Code Box
         const qrHolder = document.createElement('div');
         qrHolder.style.position = 'fixed';
         qrHolder.style.left = '-9999px';
         document.body.appendChild(qrHolder);
-
         new QRCode(qrHolder, {
           text: publicUrl,
           width: 440,
@@ -1098,7 +1807,6 @@
           colorLight: '#ffffff',
           correctLevel: QRCode.CorrectLevel.H,
         });
-
         await new Promise((r) => setTimeout(r, 80));
         const qrCanvas = qrHolder.querySelector('canvas');
 
@@ -1108,17 +1816,16 @@
         const qrBoxX = (W - qrBoxSize) / 2;
         const qrBoxY = photoY + photoH + 54;
 
-        // Soft border around QR
         ctx.save();
         roundRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 36);
         ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.10)';
-        ctx.shadowBlur = 28;
-        ctx.shadowOffsetY = 10;
+        ctx.shadowColor = tpl === 'cyber_neon' ? accent : 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = tpl === 'cyber_neon' ? 36 : 28;
+        ctx.shadowOffsetY = tpl === 'cyber_neon' ? 0 : 10;
         ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = tpl === 'cyber_neon' ? 5 : 3;
+        ctx.strokeStyle = tpl === 'cyber_neon' ? accent : '#e2e8f0';
         ctx.stroke();
         ctx.restore();
 
@@ -1129,10 +1836,11 @@
         }
         qrHolder.remove();
 
-        // 4. Caption Text Below QR Code
+        // 4. Caption & Brand Footer
+        const isDarkTpl = tpl === 'oled_dark' || tpl === 'cyber_neon';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = isDarkTpl ? '#ffffff' : '#0f172a';
         ctx.font = '600 40px Prompt, sans-serif';
         const lines = wrapCanvasText(ctx, captionFull, W - 160);
         let textY = qrBoxY + qrBoxSize + 38;
@@ -1141,36 +1849,17 @@
           textY += 54;
         }
 
-        // 5. Subtle Footer Branding
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = tpl === 'cyber_neon' ? accent : '#94a3b8';
         ctx.font = '600 22px "Plus Jakarta Sans", Prompt, sans-serif';
         ctx.fillText('HOLOFRAM  •  QR MEMORY GALLERY', W / 2, H - 62);
 
-        // Trigger PNG Download
-        const dataUrl = canvas.toDataURL('image/png', 1.0);
         const link = document.createElement('a');
-        link.download = `HoloFram-QR-${username}.png`;
-        link.href = dataUrl;
+        link.download = `HoloFram-QR-${username}-${tpl}.png`;
+        link.href = canvas.toDataURL('image/png', 1.0);
         link.click();
-
-        showToast('ดาวน์โหลดภาพการ์ด QR พร้อมปริ้น (1200×1600 PNG) แล้ว!');
+        showToast('ดาวน์โหลดภาพการ์ด QR (1200×1600 PNG) เรียบร้อยแล้ว!');
       } catch (err) {
-        console.error(err);
-        // Fallback with html2canvas if direct canvas fails
-        try {
-          const fallbackCanvas = await html2canvas(document.getElementById('printablePosterPreview'), {
-            scale: 4,
-            useCORS: true,
-            backgroundColor: '#ffffff',
-          });
-          const link = document.createElement('a');
-          link.download = `HoloFram-QR-${currentProfile.username || 'card'}.png`;
-          link.href = fallbackCanvas.toDataURL('image/png');
-          link.click();
-          showToast('ดาวน์โหลดภาพการ์ด QR เรียบร้อยแล้ว!');
-        } catch (fallbackErr) {
-          showToast('ไม่สามารถสร้างภาพ PNG ได้: ' + fallbackErr.message, 'error');
-        }
+        showToast('ไม่สามารถสร้างภาพ PNG ได้: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -1178,27 +1867,62 @@
     });
 
     // =========================================================================
-    // BULK MEDIA UPLOAD (DRAG & DROP + MULTI-SELECT)
+    // GUESTBOOK MODERATION LIST (B5)
+    // =========================================================================
+    function renderGuestbookList() {
+      const list = document.getElementById('adminGuestbookList');
+      document.getElementById('guestbookCount').textContent = guestbookEntries.length;
+      if (!guestbookEntries.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">ยังไม่มีข้อความจากผู้เยี่ยมชม</p>';
+        return;
+      }
+      list.innerHTML = guestbookEntries
+        .map(
+          (g) => `
+            <div class="p-2.5 rounded-xl bg-black/35 border border-white/10 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-cyan-200 truncate">${escapeHtml(g.author_name)}</p>
+                <p class="text-xs text-slate-300 mt-0.5 break-words">${escapeHtml(g.message)}</p>
+              </div>
+              <button type="button" onclick="deleteGuestbookEntry('${g.id}')"
+                      class="shrink-0 px-2 py-1 rounded-lg text-[10px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 cursor-pointer transition">
+                ลบ
+              </button>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    window.deleteGuestbookEntry = async function (id) {
+      if (!window.confirm('ลบข้อความอวยพรนี้ใช่หรือไม่?')) return;
+      if (isDemoMode) {
+        guestbookEntries = guestbookEntries.filter((g) => g.id !== id);
+        renderGuestbookList();
+        showToast('ลบข้อความในโหมดพรีวิวแล้ว');
+        return;
+      }
+      try {
+        await workerFetchJson(`/api/guestbook/${id}`, { method: 'DELETE' });
+        guestbookEntries = guestbookEntries.filter((g) => g.id !== id);
+        renderGuestbookList();
+        showToast('ลบข้อความอวยพรแล้ว');
+      } catch (err) {
+        showToast('ลบไม่สำเร็จ: ' + err.message, 'error');
+      }
+    };
+
+    // =========================================================================
+    // BULK MEDIA UPLOAD (100% ORIGINAL QUALITY TO R2 + ALBUM TAG)
     // =========================================================================
     dropzone.addEventListener('click', () => mediaFileInput.click());
-
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
-    });
-
-    dropzone.addEventListener('dragleave', () => {
-      dropzone.classList.remove('dragover');
-    });
-
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
-      if (e.dataTransfer?.files?.length) {
-        handleBulkUpload(Array.from(e.dataTransfer.files));
-      }
+      if (e.dataTransfer?.files?.length) handleBulkUpload(Array.from(e.dataTransfer.files));
     });
-
     mediaFileInput.addEventListener('change', (e) => {
       if (e.target.files?.length) {
         handleBulkUpload(Array.from(e.target.files));
@@ -1212,7 +1936,7 @@
         showToast('กรุณาเลือกไฟล์รูปภาพหรือวิดีโอเท่านั้น', 'error');
         return;
       }
-
+      const uploadTag = document.getElementById('uploadAlbumTagInput').value.trim().slice(0, 40);
       uploadProgressWrap.classList.remove('hidden');
       let completed = 0;
       let failed = 0;
@@ -1221,29 +1945,28 @@
         const file = validFiles[i];
         const fileType = file.type.startsWith('video/') ? 'video' : 'image';
         uploadProgressLabel.textContent = `กำลังอัปโหลด (${i + 1}/${validFiles.length}): ${file.name}`;
-        const pctBefore = Math.round((i / validFiles.length) * 100);
-        uploadProgressPct.textContent = `${pctBefore}%`;
-        uploadProgressBar.style.width = `${pctBefore}%`;
 
         if (isDemoMode) {
-          await new Promise((r) => setTimeout(r, 260));
+          await new Promise((r) => setTimeout(r, 240));
           mediaItems.unshift({
             id: `demo-local-${Date.now()}-${i}`,
             file_url: URL.createObjectURL(file),
             file_type: fileType,
             caption: file.name.replace(/\.[^/.]+$/, ''),
+            album_tag: uploadTag,
+            is_pinned: false,
+            sort_order: 0,
+            likes_count: 0,
             created_at: new Date().toISOString(),
           });
           completed++;
         } else {
           try {
-            if (file.size > 100 * 1024 * 1024) {
-              throw new Error('ไฟล์มีขนาดเกิน 100 MB');
-            }
+            if (file.size > 100 * 1024 * 1024) throw new Error('ไฟล์มีขนาดเกิน 100 MB');
             const { media: inserted } = await uploadRawFileToWorker(
               '/api/media/upload',
               file,
-              { 'X-Caption': '' },
+              { 'X-Caption': '', 'X-Album-Tag': encodeURIComponent(uploadTag) },
               (fileRatio) => {
                 const overall = Math.round(((i + fileRatio) / validFiles.length) * 100);
                 uploadProgressPct.textContent = `${overall}%`;
@@ -1253,33 +1976,39 @@
             mediaItems.unshift(inserted);
             completed++;
           } catch (err) {
-            console.error('Upload failed:', file.name, err);
             showToast(`อัปโหลด ${file.name} ไม่สำเร็จ: ${err.message}`, 'error');
             failed++;
           }
         }
-
         const pctAfter = Math.round(((i + 1) / validFiles.length) * 100);
         uploadProgressPct.textContent = `${pctAfter}%`;
         uploadProgressBar.style.width = `${pctAfter}%`;
       }
 
+      sortMediaClientSide();
       renderMediaGrid();
       setTimeout(() => {
         uploadProgressWrap.classList.add('hidden');
         uploadProgressBar.style.width = '0%';
       }, 900);
 
-      if (failed === 0) {
-        showToast(`อัปโหลดสำเร็จทั้งหมด ${completed} ไฟล์!`);
-      } else {
-        showToast(`อัปโหลดสำเร็จ ${completed} ไฟล์, ล้มเหลว ${failed} ไฟล์`, 'error');
-      }
+      if (failed === 0) showToast(`อัปโหลดคุณภาพ 100% สำเร็จ ${completed} ไฟล์!`);
+      else showToast(`อัปโหลดสำเร็จ ${completed} ไฟล์, ล้มเหลว ${failed} ไฟล์`, 'error');
     }
 
     // =========================================================================
-    // MEDIA GRID, FILTER, EDIT CAPTION & DELETE (DB + STORAGE)
+    // MEDIA GRID, TAG FILTER, PIN, REORDER, EDIT & DELETE
     // =========================================================================
+    function sortMediaClientSide() {
+      mediaItems.sort((a, b) => {
+        if (Boolean(b.is_pinned) !== Boolean(a.is_pinned)) return b.is_pinned ? 1 : -1;
+        const sa = Number(a.sort_order || 0);
+        const sb = Number(b.sort_order || 0);
+        if (sa !== sb) return sa - sb;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+    }
+
     document.querySelectorAll('.media-filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentFilter = btn.dataset.filter;
@@ -1293,13 +2022,28 @@
       });
     });
 
-    function escapeHtml(str) {
-      return (str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function renderAdminTagFilters() {
+      const row = document.getElementById('adminTagFilterRow');
+      const tags = Array.from(new Set(mediaItems.map((m) => (m.album_tag || '').trim()).filter(Boolean)));
+      if (!tags.length) {
+        row.classList.add('hidden');
+        currentTagFilter = '';
+        return;
+      }
+      row.classList.remove('hidden');
+      row.innerHTML = [
+        `<button type="button" onclick="setAdminTagFilter('')" class="option-chip ${!currentTagFilter ? 'active' : ''} px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer">ทุกอัลบั้ม</button>`,
+        ...tags.map(
+          (t) =>
+            `<button type="button" onclick="setAdminTagFilter('${escapeHtml(t).replace(/'/g, "\\'")}')" class="option-chip ${currentTagFilter === t ? 'active' : ''} px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer">🏷️ ${escapeHtml(t)}</button>`
+        ),
+      ].join('');
     }
+
+    window.setAdminTagFilter = function (tag) {
+      currentTagFilter = tag;
+      renderMediaGrid();
+    };
 
     function renderMediaGrid() {
       const imagesCount = mediaItems.filter((m) => m.file_type === 'image').length;
@@ -1308,10 +2052,13 @@
       document.getElementById('countImage').textContent = imagesCount;
       document.getElementById('countVideo').textContent = videosCount;
 
-      const filtered =
-        currentFilter === 'all'
-          ? mediaItems
-          : mediaItems.filter((m) => m.file_type === currentFilter);
+      renderAdminTagFilters();
+
+      const filtered = mediaItems.filter((m) => {
+        if (currentFilter !== 'all' && m.file_type !== currentFilter) return false;
+        if (currentTagFilter && (m.album_tag || '').trim() !== currentTagFilter) return false;
+        return true;
+      });
 
       if (!filtered.length) {
         mediaGrid.innerHTML = '';
@@ -1324,33 +2071,36 @@
         .map((item) => {
           const isVideo = item.file_type === 'video';
           const safeCaption = escapeHtml(item.caption || 'ยังไม่มีคำบรรยาย');
+          const safeTag = escapeHtml(item.album_tag || '');
+          const isPinned = Boolean(item.is_pinned);
           return `
-            <article class="group rounded-2xl overflow-hidden bg-white/[0.04] border border-white/10 flex flex-col hover:border-white/25 transition">
+            <article class="group rounded-2xl overflow-hidden bg-white/[0.04] border ${isPinned ? 'border-amber-400/60 shadow-[0_0_24px_-8px_rgba(251,191,36,0.5)]' : 'border-white/10'} flex flex-col hover:border-white/25 transition">
               <div class="relative aspect-square bg-slate-950 overflow-hidden">
                 ${
                   isVideo
                     ? `<video src="${escapeHtml(item.file_url)}" muted playsinline preload="metadata" class="w-full h-full object-cover"></video>
-                       <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/65 backdrop-blur-md text-cyan-200 border border-white/15 flex items-center gap-1">
-                         <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                         วิดีโอ
-                       </span>`
+                       <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 backdrop-blur-md text-cyan-200 border border-white/15">🎬 วิดีโอ</span>`
                     : `<img src="${escapeHtml(item.file_url)}" loading="lazy" alt="${safeCaption}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />`
                 }
+                ${isPinned ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/90 text-slate-950 shadow">📌 ปักหมุด</span>' : ''}
+                ${Number(item.likes_count || 0) > 0 ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/65 backdrop-blur-md text-rose-300 border border-white/15">❤️ ${item.likes_count}</span>` : ''}
+                ${safeTag ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/65 backdrop-blur-md text-cyan-200 border border-white/15 max-w-[65%] truncate">🏷️ ${safeTag}</span>` : ''}
               </div>
-              <div class="p-3 flex-1 flex flex-col justify-between gap-2.5">
+              <div class="p-3 flex-1 flex flex-col justify-between gap-2">
                 <p class="text-xs ${item.caption ? 'text-slate-200' : 'text-slate-500 italic'} line-clamp-2 leading-relaxed">
                   ${safeCaption}
                 </p>
-                <div class="flex items-center gap-1.5 pt-1 border-t border-white/5">
-                  <button type="button" onclick="openCaptionModal('${item.id}')"
-                          class="flex-1 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/12 text-slate-200 transition cursor-pointer">
-                    แก้คำบรรยาย
-                  </button>
-                  <button type="button" onclick="deleteMediaItem('${item.id}')"
-                          class="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-rose-500/12 hover:bg-rose-500/25 text-rose-300 transition cursor-pointer"
-                          title="ลบไฟล์นี้">
-                    ลบ
-                  </button>
+                <div class="flex items-center justify-between gap-1 pt-1 border-t border-white/5">
+                  <button type="button" onclick="moveMediaItem('${item.id}', -1)" title="เลื่อนขึ้น"
+                          class="px-2 py-1 rounded-lg text-[11px] bg-white/5 hover:bg-white/15 text-slate-300 cursor-pointer transition">◀</button>
+                  <button type="button" onclick="moveMediaItem('${item.id}', 1)" title="เลื่อนลง"
+                          class="px-2 py-1 rounded-lg text-[11px] bg-white/5 hover:bg-white/15 text-slate-300 cursor-pointer transition">▶</button>
+                  <button type="button" onclick="togglePinMedia('${item.id}')" title="ปักหมุดหน้าแรก"
+                          class="px-2 py-1 rounded-lg text-[11px] ${isPinned ? 'bg-amber-400/25 text-amber-200' : 'bg-white/5 hover:bg-white/15 text-slate-300'} cursor-pointer transition">📌</button>
+                  <button type="button" onclick="openCaptionModal('${item.id}')" title="แก้คำบรรยายและแท็ก"
+                          class="flex-1 py-1 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 cursor-pointer transition">แก้ไข</button>
+                  <button type="button" onclick="deleteMediaItem('${item.id}')" title="ลบไฟล์"
+                          class="px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 cursor-pointer transition">ลบ</button>
                 </div>
               </div>
             </article>
@@ -1359,15 +2109,69 @@
         .join('');
     }
 
-    // Caption Modal Logic
+    // Pin / Unpin Media (B4)
+    window.togglePinMedia = async function (id) {
+      const item = mediaItems.find((m) => m.id === id);
+      if (!item) return;
+      const nextPin = !Boolean(item.is_pinned);
+      if (isDemoMode) {
+        item.is_pinned = nextPin;
+        sortMediaClientSide();
+        renderMediaGrid();
+        showToast(nextPin ? 'ปักหมุดรูปเด่นแล้ว!' : 'ยกเลิกปักหมุดแล้ว');
+        return;
+      }
+      try {
+        const { media: updated } = await workerFetchJson(`/api/media/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_pinned: nextPin }),
+        });
+        mediaItems = mediaItems.map((m) => (m.id === id ? { ...m, ...(updated || {}), is_pinned: nextPin } : m));
+        sortMediaClientSide();
+        renderMediaGrid();
+        showToast(nextPin ? 'ปักหมุดขึ้นหน้าแรกแล้ว!' : 'ยกเลิกปักหมุดแล้ว');
+      } catch (err) {
+        showToast('เปลี่ยนสถานะปักหมุดไม่สำเร็จ: ' + err.message, 'error');
+      }
+    };
+
+    // Reorder Media Left / Right (B4)
+    window.moveMediaItem = async function (id, delta) {
+      const idx = mediaItems.findIndex((m) => m.id === id);
+      const targetIdx = idx + delta;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= mediaItems.length) return;
+      [mediaItems[idx], mediaItems[targetIdx]] = [mediaItems[targetIdx], mediaItems[idx]];
+      mediaItems.forEach((m, i) => { m.sort_order = i + 1; });
+      renderMediaGrid();
+
+      if (isDemoMode) {
+        showToast('สลับลำดับในโหมดพรีวิวแล้ว');
+        return;
+      }
+      try {
+        await workerFetchJson('/api/media/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ordered_ids: mediaItems.map((m) => m.id) }),
+        });
+        showToast('บันทึกลำดับใหม่เรียบร้อยแล้ว!');
+      } catch (err) {
+        showToast('บันทึกลำดับไม่สำเร็จ: ' + err.message, 'error');
+      }
+    };
+
+    // Edit Caption & Album Tag Modal (B3)
     const captionModal = document.getElementById('captionModal');
     const editCaptionTextarea = document.getElementById('editCaptionTextarea');
+    const editAlbumTagInput = document.getElementById('editAlbumTagInput');
 
     window.openCaptionModal = function (id) {
       const item = mediaItems.find((m) => m.id === id);
       if (!item) return;
       editingMediaId = id;
       editCaptionTextarea.value = item.caption || '';
+      editAlbumTagInput.value = item.album_tag || '';
       captionModal.classList.remove('hidden');
       setTimeout(() => editCaptionTextarea.focus(), 50);
     };
@@ -1378,19 +2182,18 @@
     }
 
     document.getElementById('cancelCaptionBtn').addEventListener('click', closeCaptionModal);
-    captionModal.addEventListener('click', (e) => {
-      if (e.target === captionModal) closeCaptionModal();
-    });
+    captionModal.addEventListener('click', (e) => { if (e.target === captionModal) closeCaptionModal(); });
 
     document.getElementById('saveCaptionBtn').addEventListener('click', async () => {
       if (!editingMediaId) return;
       const newCaption = editCaptionTextarea.value.trim();
+      const newTag = editAlbumTagInput.value.trim().slice(0, 40);
 
       if (isDemoMode) {
-        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, caption: newCaption } : m));
+        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, caption: newCaption, album_tag: newTag } : m));
         renderMediaGrid();
         closeCaptionModal();
-        showToast('บันทึกคำบรรยายในโหมดพรีวิวแล้ว!');
+        showToast('บันทึกข้อมูลในโหมดพรีวิวแล้ว!');
         return;
       }
 
@@ -1398,15 +2201,14 @@
         const { media: updated } = await workerFetchJson(`/api/media/${editingMediaId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caption: newCaption }),
+          body: JSON.stringify({ caption: newCaption, album_tag: newTag }),
         });
-
-        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, ...(updated || {}), caption: newCaption } : m));
+        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, ...(updated || {}), caption: newCaption, album_tag: newTag } : m));
         renderMediaGrid();
         closeCaptionModal();
-        showToast('อัปเดตคำบรรยายแล้ว!');
+        showToast('อัปเดตคำบรรยายและแท็กแล้ว!');
       } catch (err) {
-        showToast('บันทึกคำบรรยายไม่สำเร็จ: ' + err.message, 'error');
+        showToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
       }
     });
 
@@ -1423,9 +2225,7 @@
       }
 
       try {
-        // ลบทั้งแถวใน HoloFram DB และไฟล์ต้นฉบับบน Cloudflare R2 ผ่าน Worker
         await workerFetchJson(`/api/media/${id}`, { method: 'DELETE' });
-
         mediaItems = mediaItems.filter((m) => m.id !== id);
         renderMediaGrid();
         showToast('ลบไฟล์ออกจากฐานข้อมูลและ R2 เรียบร้อยแล้ว');
@@ -1434,11 +2234,9 @@
       }
     };
 
-    // Logout (DarkChat Auth)
+    // Logout
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      if (darkChatClient) {
-        await darkChatClient.auth.signOut();
-      }
+      await darkChatClient.auth.signOut();
       window.location.href = 'index.html';
     });
 

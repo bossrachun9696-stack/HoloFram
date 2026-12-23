@@ -1,20 +1,19 @@
-# HoloFram — QR Memory Gallery (Infinite 3D Spatial Photo & Video Album)
+# HoloFram — 3D Spatial & Slideshow QR Memory Gallery (PWA)
 
-เปลี่ยนกรอบรูปธรรมดาให้เป็นแกลเลอรีความทรงจำ 3 มิติส่วนตัวแบบ Multi-User ด้วย HTML/CSS/JS, Tailwind CSS, DarkChat SSO, Supabase และ Cloudflare Workers + R2 (เก็บไฟล์รูปและวิดีโอคุณภาพต้นฉบับ 100%)
+เปลี่ยนกรอบรูปธรรมดาให้เป็นแกลเลอรีความทรงจำ 3 มิติ & สไลด์โชว์เต็มจอแบบ Multi-User พร้อมติดตั้งเป็นแอปบนมือถือ (PWA), ล็อกอินด้วย DarkChat SSO, เก็บข้อมูลบน Supabase และเก็บไฟล์รูป/วิดีโอ/เพลงคุณภาพต้นฉบับ 100% บน Cloudflare R2
 
-## สถาปัตยกรรมระบบ
-- **Authentication (SSO):** DarkChat Supabase Project (`https://ealxfgjuiwoewwxxyppu.supabase.co`)
-- **Database:** HoloFram Supabase Project (`https://jberkejmqimcqwhspyqk.supabase.co`) — ตาราง `public.profiles` (ถอด FK `auth.users` เพื่อเก็บ DarkChat `user_id`) และ `public.media`
-- **Media Storage (100% Original Quality):** Cloudflare R2 Bucket `holofram-memories` (APAC) • Public URL `https://pub-8f692663e1e741c7ba03abc30beada8b.r2.dev`
-- **API Proxy:** Cloudflare Worker `holofram-api` (`https://holofram-api.bossrachun96.workers.dev`) ผูก R2 Bucket โดยตรง ตรวจ DarkChat JWT และอัปเดตฐานข้อมูล HoloFram
-
-## โครงสร้างไฟล์
-- `index.html` — หน้าเข้าสู่ระบบและสมัครสมาชิกด้วยบัญชี DarkChat
-- `admin.html` — หน้าจัดการหลังบ้าน: แต่งโปรไฟล์, เปลี่ยนสีนีออน, อัปโหลดรูป/วิดีโอคุณภาพ 100% ขึ้น R2 (Bulk Upload พร้อมแถบความคืบหน้า) และสร้างการ์ด QR Code พร้อมปริ้นความละเอียดสูง (PNG 1200×1600)
-- `gallery.html` — หน้าแกลเลอรีสาธารณะ (`gallery.html?u={username}`) ไม่ต้องล็อกอิน พร้อม Infinite 3D Spatial Canvas 60fps + Lightbox เต็มจอ + ดาวน์โหลดไฟล์ต้นฉบับ
-- `schema.sql` — สคริปต์ฐานข้อมูล HoloFram (RLS + Private Worker Secret + Scoped RPCs)
-- `worker/index.js` & `worker/wrangler.jsonc` — โค้ดและการตั้งค่า Cloudflare Worker (`holofram-api`)
+## ฟีเจอร์ครบชุด
+- **PWA & App Icon (`manifest.json`, `sw.js`, `icons/`):** ติดตั้งลงหน้าจอมือถือ iOS & Android เปิดใช้งานเต็มจอเหมือน Native App
+- **Gallery Studio Settings (`admin.html`):**
+  - พื้นหลัง 5 โหมด: ดำสนิท OLED (`#000000`), อวกาศนีออน, สว่างมินิมอล, รูปพื้นหลังเอง และวิดีโอพื้นหลังเอง (+ ปรับ Dim/Blur)
+  - รูปทรงการ์ด 7 แบบ: สี่เหลี่ยมโค้ง, วงกลม, หกเหลี่ยม, หัวใจ, เพชร, โพลารอยด์ และผสมอิสระ (Mixed) + กรอบ 3 สไตล์ (นีออน/กระจก/ไร้ขอบ)
+  - เพลงประกอบอัลบั้ม (MP3/M4A/WAV บน R2), รหัส PIN ล็อกอัลบั้ม 4–6 หลัก, แท็กหมวดอัลบั้มย่อย, ปักหมุดรูปเด่น, สลับลำดับ, กดหัวใจ & สมุดเยี่ยมอวยพร
+  - การ์ด QR พร้อมปริ้นความละเอียดสูง 1200×1600 PNG มีให้เลือก **4 เทมเพลต** (ขาวมินิมอล, ดำหรู OLED, โพลารอยด์, นีออนไซเบอร์) + เปลี่ยนรูปปกการ์ดแยกจากรูปโปรไฟล์ได้
+- **Public Gallery (`gallery.html`):** สลับได้ 3 มุมมอง (`🌌 3D อวกาศ` / `🎞️ รูปสไลด์ Story Auto-Play` / `⊞ ตาราง`) + โหมดกรอบรูปดิจิทัลตั้งโต๊ะ (Kiosk Mode + Screen Wake Lock)
 
 ## ลิงก์ใช้งานจริง
-- หน้าเว็บหลัก (GitHub Pages): https://bossrachun9696-stack.github.io/HoloFram/
-- หน้าแกลเลอรี 3D ตัวอย่าง: https://bossrachun9696-stack.github.io/HoloFram/gallery.html
+- หน้าเข้าสู่ระบบ & ติดตั้งแอป: https://bossrachun9696-stack.github.io/HoloFram/
+- หน้า Admin Studio (Demo): https://bossrachun9696-stack.github.io/HoloFram/admin.html?demo=1
+- หน้าแกลเลอรี 3D & สไลด์โชว์: https://bossrachun9696-stack.github.io/HoloFram/gallery.html
+- Cloudflare Worker API: https://holofram-api.bossrachun96.workers.dev
+- Cloudflare R2 Public URL: https://pub-8f692663e1e741c7ba03abc30beada8b.r2.dev

@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>HoloFram — QR Memory Gallery</title>
   <meta name="description" content="เปลี่ยนกรอบรูปธรรมดาให้เป็นแกลเลอรีดิจิทัล 3 มิติส่วนตัวด้วย QR Code" />
+  <meta name="theme-color" content="#05070e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HoloFram" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <script src="pwa.js" defer></script>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -185,12 +194,9 @@
   <main class="relative z-10 w-full max-w-md">
     <!-- Brand Header -->
     <div class="text-center mb-7">
-      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4 relative"
-           style="background: linear-gradient(135deg, rgba(34,211,238,0.22), rgba(129,140,248,0.24)); border: 1px solid rgba(34,211,238,0.4); box-shadow: 0 0 36px rgba(34,211,238,0.28);">
-        <svg class="w-7 h-7 text-cyan-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h2.25v2.25H13.5V13.5zm4.5 0h2.25v2.25H18V13.5zm-4.5 4.5h2.25v2.25H13.5V18zm4.5 0h2.25v2.25H18V18z" />
-        </svg>
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 relative overflow-hidden"
+           style="border: 1px solid rgba(34,211,238,0.45); box-shadow: 0 0 36px rgba(34,211,238,0.32);">
+        <img src="icons/icon-192.png" alt="HoloFram Icon" class="w-full h-full object-cover" />
       </div>
       <h1 class="font-display text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-cyan-200 to-indigo-300 bg-clip-text text-transparent">
         HoloFram
@@ -198,10 +204,16 @@
       <p class="text-slate-400 text-sm mt-1.5">
         QR Memory Gallery • แกลเลอรีความทรงจำ 3 มิติส่วนตัว
       </p>
-      <p class="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-full text-[11px] font-medium bg-cyan-500/10 border border-cyan-400/25 text-cyan-200">
-        <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
-        <span>ใช้บัญชี DarkChat เข้าสู่ระบบได้ทันที • เก็บไฟล์คุณภาพ 100% บน R2</span>
-      </p>
+      <div class="flex flex-wrap items-center justify-center gap-2 mt-2.5">
+        <p class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-cyan-500/10 border border-cyan-400/25 text-cyan-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
+          <span>ล็อกอินด้วย DarkChat • คุณภาพ 100% บน R2</span>
+        </p>
+        <button type="button" data-pwa-install
+                class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/15 border border-white/20 text-white transition cursor-pointer">
+          <span>📲 ติดตั้งเป็นแอปมือถือ</span>
+        </button>
+      </div>
     </div>
 
     <!-- Demo / Setup Notice (แสดงอัตโนมัติเมื่อยังไม่ได้วาง Supabase Key) -->

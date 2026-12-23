@@ -3,8 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>HoloFram — 3D Spatial Memory Gallery</title>
-  <meta name="description" content="แกลเลอรีความทรงจำ 3 มิติอิสระ ลากปัดดูรูปภาพและวิดีโอได้ 4 ทิศทาง" />
+  <title>HoloFram — 3D Spatial & Slideshow Memory Gallery</title>
+  <meta name="description" content="แกลเลอรีความทรงจำ 3 มิติอิสระ & สไลด์โชว์เต็มจอ ลากปัดดูรูปภาพและวิดีโอคุณภาพ 100%" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HoloFram" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,19 +35,27 @@
     };
   </script>
 
-  <!-- Supabase JS v2 CDN -->
+  <!-- Supabase JS v2 + PWA -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="pwa.js" defer></script>
 
   <style>
     :root {
       --accent: #22d3ee;
       --accent-rgb: 34, 211, 238;
+      --bg-dim: 0.45;
+      --bg-blur: 4px;
     }
 
     * {
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     html, body {
@@ -52,10 +68,52 @@
       color: #f8fafc;
       font-family: 'Prompt', 'Plus Jakarta Sans', sans-serif;
       overscroll-behavior: none;
-      touch-action: none;
     }
 
-    /* Deep Space Atmospheric Background */
+    /* =========================================================================
+       BACKGROUND THEMES (Pure Black OLED, Deep Space, Light Minimal, Custom Photo/Video)
+       ========================================================================= */
+    body.theme-pure_black {
+      background: #000000;
+    }
+    body.theme-pure_black .space-backdrop,
+    body.theme-pure_black .star-dots,
+    body.theme-pure_black .vignette-overlay {
+      opacity: 0 !important;
+    }
+
+    body.theme-light {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    body.theme-light .space-backdrop {
+      background:
+        radial-gradient(65% 55% at 50% 45%, rgba(var(--accent-rgb), 0.12) 0%, #f8fafc 60%, #e2e8f0 100%);
+    }
+    body.theme-light .star-dots,
+    body.theme-light .vignette-overlay {
+      opacity: 0 !important;
+    }
+    body.theme-light .hero-glass {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+      box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.18);
+    }
+    body.theme-light .hero-glass h1,
+    body.theme-light .hero-glass span,
+    body.theme-light .hero-glass button {
+      color: #0f172a;
+    }
+    body.theme-light .hero-glass #ownerBio {
+      color: #475569;
+    }
+    body.theme-light .filter-pill.active,
+    body.theme-light .view-pill.active {
+      background: rgba(var(--accent-rgb), 0.25);
+      color: #0f172a;
+    }
+
     .space-backdrop {
       position: fixed;
       inset: 0;
@@ -65,9 +123,9 @@
         radial-gradient(65% 55% at 50% 48%, rgba(var(--accent-rgb), 0.13) 0%, rgba(15, 23, 42, 0.35) 48%, #03050a 100%),
         radial-gradient(45% 45% at 15% 15%, rgba(99, 102, 241, 0.14), transparent 70%),
         radial-gradient(40% 40% at 85% 85%, rgba(var(--accent-rgb), 0.10), transparent 70%);
+      transition: opacity 0.35s ease;
     }
 
-    /* Subtle starfield / bokeh particles */
     .star-dots {
       position: fixed;
       inset: 0;
@@ -83,7 +141,29 @@
       background-size: 420px 420px;
     }
 
-    /* Edge Vignette for Depth Focus */
+    #customBgLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #customBgLayer img,
+    #customBgLayer video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.06);
+      filter: blur(var(--bg-blur));
+    }
+
+    #customBgDim {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, var(--bg-dim));
+    }
+
     .vignette-overlay {
       position: fixed;
       inset: 0;
@@ -92,12 +172,12 @@
       background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(3, 5, 11, 0.72) 100%);
     }
 
-    /* Fixed Floating Glass Hero Top Bar */
+    /* Fixed Floating Glass HUD */
     .hero-glass {
-      background: linear-gradient(160deg, rgba(15, 23, 42, 0.68) 0%, rgba(7, 10, 20, 0.78) 100%);
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.72) 0%, rgba(7, 10, 20, 0.82) 100%);
       backdrop-filter: blur(22px) saturate(150%);
       -webkit-backdrop-filter: blur(22px) saturate(150%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.13);
       box-shadow:
         0 14px 40px -10px rgba(0, 0, 0, 0.75),
         0 0 0 1px rgba(var(--accent-rgb), 0.12),
@@ -105,24 +185,27 @@
     }
 
     .avatar-neon {
-      box-shadow:
-        0 0 0 2px var(--accent),
-        0 0 18px rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(var(--accent-rgb), 0.65);
     }
 
-    .filter-pill {
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    .filter-pill, .view-pill, .tag-chip {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
       color: rgba(226, 232, 240, 0.72);
     }
 
-    .filter-pill.active {
-      background: rgba(var(--accent-rgb), 0.22);
+    .filter-pill.active, .view-pill.active, .tag-chip.active {
+      background: rgba(var(--accent-rgb), 0.24);
       color: #ffffff;
-      border-color: rgba(var(--accent-rgb), 0.55);
+      border-color: rgba(var(--accent-rgb), 0.6);
       box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.32);
     }
 
-    /* Spatial Canvas Viewport */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* =========================================================================
+       CARD SHAPES & FRAME STYLES (Rounded, Circle, Hexagon, Heart, Diamond, Polaroid)
+       ========================================================================= */
     #spatialStage {
       position: fixed;
       inset: 0;
@@ -131,46 +214,27 @@
       cursor: grab;
       touch-action: none;
     }
+    #spatialStage.dragging { cursor: grabbing; }
 
-    #spatialStage.dragging {
-      cursor: grabbing;
-    }
-
-    /* Individual 3D Spatial Memory Card */
     .spatial-card {
       position: absolute;
       top: 0;
       left: 0;
       will-change: transform, opacity;
       transform-origin: center center;
-      border-radius: 22px;
+      cursor: pointer;
+    }
+
+    .card-media-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: #0b1120;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.8);
-      cursor: pointer;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
-    .spatial-card.layer-focal {
-      border-color: rgba(var(--accent-rgb), 0.36);
-      box-shadow:
-        0 28px 65px -12px rgba(0, 0, 0, 0.88),
-        0 0 32px -10px rgba(var(--accent-rgb), 0.38);
-    }
-
-    .spatial-card.layer-mid {
-      border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.75);
-    }
-
-    .spatial-card.layer-deep {
-      border-color: rgba(255, 255, 255, 0.08);
-      box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.65);
-    }
-
-    .spatial-card img,
-    .spatial-card video {
+    .card-media-shell img,
+    .card-media-shell video {
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -178,17 +242,75 @@
       pointer-events: none;
     }
 
-    /* Subtle glass shine on card edge */
-    .spatial-card::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      pointer-events: none;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, transparent 32%, transparent 72%, rgba(0, 0, 0, 0.28) 100%);
+    /* Shapes */
+    .shape-rounded .card-media-shell { border-radius: 22px; }
+    .shape-circle .card-media-shell { border-radius: 9999px; }
+    .shape-hexagon .card-media-shell {
+      clip-path: polygon(25% 3%, 75% 3%, 98% 50%, 75% 97%, 25% 97%, 2% 50%);
+    }
+    .shape-diamond .card-media-shell {
+      clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%);
+    }
+    .shape-heart .card-media-shell {
+      clip-path: polygon(
+        50% 94%, 14% 58%, 4% 38%, 4% 24%, 12% 12%, 24% 6%, 38% 8%, 50% 20%,
+        62% 8%, 76% 6%, 88% 12%, 96% 24%, 96% 38%, 86% 58%
+      );
     }
 
-    /* Video Glass Play Badge */
+    .shape-polaroid .card-media-shell {
+      background: #faf8f5;
+      border-radius: 10px;
+      padding: 8px 8px 34px 8px;
+      box-shadow: 0 22px 45px -10px rgba(0, 0, 0, 0.72);
+    }
+    .shape-polaroid .card-media-shell img,
+    .shape-polaroid .card-media-shell video {
+      border-radius: 4px;
+    }
+    .polaroid-caption {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 7px;
+      color: #1e293b;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    /* Frame Styles */
+    .frame-neon.shape-rounded .card-media-shell,
+    .frame-neon.shape-circle .card-media-shell {
+      border: 1.5px solid rgba(var(--accent-rgb), 0.55);
+      box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.85), 0 0 28px -8px rgba(var(--accent-rgb), 0.55);
+    }
+    .frame-neon.shape-hexagon,
+    .frame-neon.shape-diamond,
+    .frame-neon.shape-heart {
+      filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.65)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.75));
+    }
+
+    .frame-glass.shape-rounded .card-media-shell,
+    .frame-glass.shape-circle .card-media-shell {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.75);
+    }
+    .frame-glass.shape-hexagon,
+    .frame-glass.shape-diamond,
+    .frame-glass.shape-heart {
+      filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.7));
+    }
+
+    .frame-frameless .card-media-shell {
+      border: none;
+      box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+    }
+
     .video-play-orb {
       background: rgba(15, 23, 42, 0.42);
       backdrop-filter: blur(12px);
@@ -197,13 +319,73 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--accent-rgb), 0.28);
       transition: transform 0.25s ease, opacity 0.25s ease;
     }
-
     .spatial-card.is-previewing .video-play-orb {
       opacity: 0.45;
       transform: scale(0.82);
     }
 
-    /* Lightbox Viewer */
+    /* =========================================================================
+       SLIDESHOW / STORY MODE (A3 + B7 KIOSK)
+       ========================================================================= */
+    #slideshowStage {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      touch-action: pan-y;
+    }
+    #slideshowStage.active { display: flex; }
+
+    #slideMediaContainer img,
+    #slideMediaContainer video {
+      max-width: min(94vw, 1080px);
+      max-height: 70dvh;
+      border-radius: 22px;
+      object-fit: contain;
+      box-shadow: 0 30px 90px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      animation: slideFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.kiosk-active #slideMediaContainer img,
+    body.kiosk-active #slideMediaContainer video {
+      max-width: 98vw;
+      max-height: 92dvh;
+      border-radius: 14px;
+    }
+
+    body.kiosk-active #mainHeader,
+    body.kiosk-active #bottomHud,
+    body.kiosk-active #slideControlBar,
+    body.kiosk-active #slideProgressWrap {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    @keyframes slideFadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* =========================================================================
+       GRID VIEW MODE (A3)
+       ========================================================================= */
+    #gridStage {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: none;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 132px 14px 96px;
+    }
+    #gridStage.active { display: block; }
+
+    /* =========================================================================
+       LIGHTBOX VIEWER
+       ========================================================================= */
     #lightbox {
       position: fixed;
       inset: 0;
@@ -212,7 +394,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(3, 5, 11, 0.84);
+      background: rgba(3, 5, 11, 0.88);
       backdrop-filter: blur(28px) saturate(140%);
       -webkit-backdrop-filter: blur(28px) saturate(140%);
       opacity: 0;
@@ -220,113 +402,189 @@
       transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       touch-action: none;
     }
-
-    #lightbox.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
+    #lightbox.open { opacity: 1; pointer-events: auto; }
     #lightboxContentWrap {
-      transform: scale(0.88) translateY(14px);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: scale(0.9) translateY(14px);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    #lightbox.open #lightboxContentWrap {
-      transform: scale(1) translateY(0);
-    }
-
+    #lightbox.open #lightboxContentWrap { transform: scale(1) translateY(0); }
     #lightboxMediaBox img,
     #lightboxMediaBox video {
       max-width: min(92vw, 960px);
-      max-height: 74dvh;
+      max-height: 72dvh;
       border-radius: 22px;
       object-fit: contain;
-      box-shadow:
-        0 30px 90px -15px rgba(0, 0, 0, 0.92),
-        0 0 0 1px rgba(255, 255, 255, 0.14),
-        0 0 50px -18px rgba(var(--accent-rgb), 0.42);
+      box-shadow: 0 30px 90px -15px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
 
-    /* Bottom Floating Hint & Controls */
-    .hint-pill {
-      transition: opacity 0.55s ease, transform 0.55s ease;
+    /* Music Equalizer Bars */
+    @keyframes eqBar {
+      0%, 100% { height: 4px; }
+      50% { height: 13px; }
     }
+    .eq-bar {
+      width: 2.5px;
+      border-radius: 2px;
+      background: var(--accent);
+      height: 5px;
+    }
+    .music-playing .eq-bar-1 { animation: eqBar 0.7s ease-in-out infinite; }
+    .music-playing .eq-bar-2 { animation: eqBar 0.55s ease-in-out 0.15s infinite; }
+    .music-playing .eq-bar-3 { animation: eqBar 0.8s ease-in-out 0.3s infinite; }
 
-    .hint-pill.faded {
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.38); }
+      100% { transform: scale(1); }
     }
+    .heart-pop { animation: heartPop 0.32s ease; }
 
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.75); }
-    }
-
-    .live-dot {
-      animation: pulseDot 1.6s ease-in-out infinite;
-    }
+    .hint-pill { transition: opacity 0.5s ease, transform 0.5s ease; }
+    .hint-pill.faded { opacity: 0; transform: translateY(10px); pointer-events: none; }
   </style>
 </head>
-<body>
-  <!-- Deep Space Backdrop -->
+<body class="theme-space">
+  <!-- Background Layers -->
   <div class="space-backdrop"></div>
   <div class="star-dots"></div>
+  <div id="customBgLayer" class="hidden">
+    <img id="customBgImg" class="hidden" alt="" />
+    <video id="customBgVideo" class="hidden" muted loop playsinline autoplay></video>
+    <div id="customBgDim"></div>
+  </div>
   <div class="vignette-overlay"></div>
 
-  <!-- FIXED HERO TOP BAR (Glassmorphism) -->
-  <header class="fixed top-0 inset-x-0 z-30 px-3 pt-3 sm:pt-4 pointer-events-none"
-          style="padding-top: max(0.75rem, env(safe-area-inset-top));">
-    <div class="max-w-xl mx-auto hero-glass rounded-[26px] px-3.5 py-2.5 pointer-events-auto">
-      <div class="flex items-center justify-between gap-2.5">
-        <!-- Owner Identity -->
-        <div class="flex items-center gap-2.5 min-w-0">
-          <img id="ownerAvatar"
-               src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80"
-               alt="Avatar"
-               class="w-10 h-10 rounded-full object-cover avatar-neon shrink-0" />
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <h1 id="ownerName" class="text-sm sm:text-base font-bold text-white truncate leading-tight">บอส</h1>
-              <span id="demoPill" class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-400/35 shrink-0">
-                DEMO
-              </span>
+  <!-- Background Audio Element (B1) -->
+  <audio id="bgMusicAudio" loop preload="none"></audio>
+
+  <!-- FIXED HERO TOP BAR -->
+  <header id="mainHeader" class="fixed top-0 inset-x-0 z-30 px-3 pt-2.5 sm:pt-3.5 pointer-events-none transition-opacity duration-300"
+          style="padding-top: max(0.65rem, env(safe-area-inset-top));">
+    <div class="max-w-2xl mx-auto space-y-2 pointer-events-auto">
+      <div class="hero-glass rounded-[24px] px-3 py-2">
+        <div class="flex items-center justify-between gap-2">
+          <!-- Owner Identity -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="ownerAvatar"
+                 src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80"
+                 alt="Avatar"
+                 class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover avatar-neon shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h1 id="ownerName" class="text-sm font-bold text-white truncate leading-tight">บอส</h1>
+                <span id="demoPill" class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-400/35 shrink-0">DEMO</span>
+              </div>
+              <p id="ownerBio" class="text-[11px] text-slate-300/80 truncate">3D Spatial Memory Gallery</p>
             </div>
-            <p id="ownerBio" class="text-[11px] text-slate-300/80 truncate">3D Spatial Memory Gallery</p>
           </div>
+
+          <!-- View Mode Switcher (A3: 3D / Slideshow / Grid) -->
+          <nav class="flex items-center gap-1 p-1 rounded-full bg-black/40 border border-white/10 shrink-0" aria-label="สลับโหมดแสดงผล">
+            <button type="button" data-view="spatial"
+                    class="view-pill active px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมด 3D อวกาศ">
+              🌌 3D
+            </button>
+            <button type="button" data-view="slideshow"
+                    class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมดรูปสไลด์">
+              🎞️ สไลด์
+            </button>
+            <button type="button" data-view="grid"
+                    class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมดตาราง">
+              ⊞ ตาราง
+            </button>
+          </nav>
         </div>
 
-        <!-- Category Filter Pills -->
-        <nav class="flex items-center gap-1 p-1 rounded-full bg-black/40 border border-white/10 shrink-0" aria-label="กรองสื่อ">
-          <button type="button" data-cat="all"
-                  class="filter-pill active px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
-            ทั้งหมด
-          </button>
-          <button type="button" data-cat="image"
-                  class="filter-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
-            รูปภาพ
-          </button>
-          <button type="button" data-cat="video"
-                  class="filter-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
-            วิดีโอ
-          </button>
-        </nav>
+        <!-- Secondary Row: Media Type Filter + Album Collection Tags (B3) -->
+        <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-cat="all" class="filter-pill active px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-transparent cursor-pointer">ทั้งหมด</button>
+            <button type="button" data-cat="image" class="filter-pill px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-transparent cursor-pointer">รูปภาพ</button>
+            <button type="button" data-cat="video" class="filter-pill px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-transparent cursor-pointer">วิดีโอ</button>
+          </div>
+          <div id="albumTagPills" class="flex items-center gap-1 shrink-0"></div>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- INFINITE 3D SPATIAL CANVAS -->
-  <main id="spatialStage" aria-label="แกลเลอรี 3 มิติอิสระ">
-    <!-- Cards are dynamically injected and positioned via GPU translate3d() -->
-  </main>
+  <!-- VIEW 1: INFINITE 3D SPATIAL CANVAS -->
+  <main id="spatialStage" aria-label="แกลเลอรี 3 มิติอิสระ"></main>
+
+  <!-- VIEW 2: SLIDESHOW / STORY MODE (A3 + B7) -->
+  <section id="slideshowStage" aria-label="โหมดสไลด์โชว์">
+    <!-- Segmented Story Progress Bar -->
+    <div id="slideProgressWrap" class="fixed top-[116px] sm:top-[122px] inset-x-0 z-20 px-4 max-w-2xl mx-auto flex gap-1 transition-opacity duration-300"></div>
+
+    <!-- Prev / Next Arrows -->
+    <button id="slidePrevBtn" type="button"
+            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
+            aria-label="ภาพก่อนหน้า">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+    </button>
+    <button id="slideNextBtn" type="button"
+            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
+            aria-label="ภาพถัดไป">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+    </button>
+
+    <!-- Main Slide Content -->
+    <div id="slideMediaContainer" class="flex flex-col items-center justify-center px-4 w-full"></div>
+
+    <!-- Slide Caption + Controls Bar -->
+    <div id="slideControlBar" class="fixed bottom-16 sm:bottom-20 inset-x-0 z-20 px-4 transition-opacity duration-300">
+      <div class="max-w-xl mx-auto hero-glass rounded-2xl px-4 py-2.5 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p id="slideCaptionText" class="text-xs sm:text-sm font-medium text-white line-clamp-2"></p>
+            <p id="slideMetaText" class="text-[11px] text-slate-400 mt-0.5"></p>
+          </div>
+          <span id="slideCounterBadge" class="text-[11px] font-mono text-cyan-300 shrink-0">1 / 1</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+          <div class="flex items-center gap-1.5">
+            <button id="slideAutoPlayBtn" type="button"
+                    class="px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-400/20 border border-cyan-400/45 text-cyan-200 cursor-pointer transition">
+              ▶ เล่นอัตโนมัติ
+            </button>
+            <button id="slideSpeedBtn" type="button"
+                    class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/10 text-slate-200 cursor-pointer transition">
+              5วิ
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="slideLikeBtn" type="button"
+                    class="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 flex items-center gap-1 cursor-pointer transition">
+              <span>❤️</span><span id="slideLikeCount">0</span>
+            </button>
+            <button id="slideDownloadBtn" type="button"
+                    class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 hover:bg-white/20 text-white cursor-pointer transition">
+              ⬇ ดาวน์โหลด
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: GRID VIEW (A3) -->
+  <section id="gridStage" aria-label="มุมมองตาราง">
+    <div id="gridCardsContainer" class="max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+  </section>
+
+  <!-- Kiosk Exit Floating Pill (B7) -->
+  <button id="exitKioskBtn" type="button"
+          class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hero-glass px-5 py-2.5 rounded-full text-xs font-semibold text-white border border-cyan-400/50 shadow-2xl cursor-pointer transition">
+    ✕ ออกจากโหมดกรอบรูปตั้งโต๊ะ
+  </button>
 
   <!-- Loading Overlay -->
-  <div id="loadingOverlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#04060c]/85 backdrop-blur-xl transition-opacity duration-400">
-    <div class="w-12 h-12 rounded-full border-2 border-white/15 border-t-cyan-400 animate-spin mb-3"></div>
-    <p class="text-xs text-slate-300 font-medium">กำลังจัดเรียงความทรงจำในอวกาศ 3 มิติ...</p>
+  <div id="loadingOverlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#04060c]/90 backdrop-blur-xl transition-opacity duration-400">
+    <img src="icons/icon-192.png" alt="HoloFram" class="w-14 h-14 rounded-2xl mb-3 border border-cyan-400/40 animate-pulse" />
+    <p class="text-xs text-slate-300 font-medium">กำลังเปิดแกลเลอรีความทรงจำ HoloFram...</p>
   </div>
 
-  <!-- Empty State (if filtered category has 0 items) -->
+  <!-- Empty State -->
   <div id="emptyGalleryState" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
     <div class="hero-glass rounded-3xl p-6 max-w-xs pointer-events-auto">
       <p class="text-sm font-semibold text-white mb-1">ยังไม่มีรายการในหมวดหมู่นี้</p>
@@ -339,80 +597,134 @@
     </div>
   </div>
 
-  <!-- Bottom Floating HUD (Gesture Hint + Recenter Button + Owner Login Shortcut) -->
-  <div class="fixed bottom-4 inset-x-0 z-30 px-4 flex items-end justify-between gap-2 pointer-events-none"
-       style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
-    <!-- Owner Admin Shortcut -->
-    <a href="index.html"
-       class="hero-glass pointer-events-auto h-10 px-3.5 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition"
-       title="สำหรับเจ้าของอัลบั้ม">
-      <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h6v6h-6v-6z" />
-      </svg>
-      <span class="hidden sm:inline">สร้างกรอบของคุณ</span>
-    </a>
-
-    <!-- Gesture Hint Pill -->
-    <div id="gestureHint" class="hint-pill hero-glass px-4 py-2 rounded-full text-[11px] text-slate-200 flex items-center gap-2 text-center">
-      <span class="w-2 h-2 rounded-full live-dot shrink-0" style="background: var(--accent);"></span>
-      <span>ลากปัดอิสระ 4 ทิศทาง • แตะเพื่อดูเต็มจอ</span>
+  <!-- BOTTOM FLOATING HUD -->
+  <div id="bottomHud" class="fixed bottom-3.5 inset-x-0 z-30 px-3 sm:px-4 flex items-end justify-between gap-2 pointer-events-none transition-opacity duration-300"
+       style="padding-bottom: max(0.35rem, env(safe-area-inset-bottom));">
+    <!-- Left Controls: Admin Shortcut + Music Toggle (B1) -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <a href="index.html"
+         class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition"
+         title="ตั้งค่าอัลบั้มของฉัน">
+        <img src="icons/icon-192.png" alt="" class="w-5 h-5 rounded-md" />
+        <span class="hidden sm:inline">ตั้งค่า</span>
+      </a>
+      <button id="musicToggleBtn" type="button"
+              class="hidden hero-glass h-10 px-3 rounded-full flex items-center gap-2 text-[11px] font-medium text-white transition cursor-pointer"
+              title="เปิด/ปิดเพลงประกอบ">
+        <span class="flex items-end gap-0.5 h-3.5">
+          <span class="eq-bar eq-bar-1"></span>
+          <span class="eq-bar eq-bar-2"></span>
+          <span class="eq-bar eq-bar-3"></span>
+        </span>
+        <span id="musicToggleLabel" class="max-w-[90px] truncate">เปิดเพลง</span>
+      </button>
     </div>
 
-    <!-- Recenter Spatial Canvas -->
-    <button id="recenterBtn" type="button"
-            class="hero-glass pointer-events-auto w-10 h-10 rounded-full flex items-center justify-center text-slate-200 hover:text-white active:scale-95 transition cursor-pointer"
-            title="กลับจุดศูนย์กลาง">
-      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0a6.364 6.364 0 11-12.728 0 6.364 6.364 0 0112.728 0z" />
-      </svg>
-    </button>
+    <!-- Center Gesture Hint (Spatial mode only) -->
+    <div id="gestureHint" class="hint-pill hidden sm:flex hero-glass px-3.5 py-2 rounded-full text-[11px] text-slate-200 items-center gap-2 text-center">
+      <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent);"></span>
+      <span>ลากปัด 4 ทิศทาง • แตะดูเต็มจอ</span>
+    </div>
+
+    <!-- Right Controls: Guestbook (B5) + Kiosk Frame (B7) + Recenter -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="openGuestbookBtn" type="button"
+              class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 hover:text-white transition cursor-pointer"
+              title="สมุดเยี่ยมอวยพร">
+        <span>💬</span>
+        <span id="hudGuestbookCount" class="font-mono">0</span>
+      </button>
+      <button id="kioskModeBtn" type="button"
+              class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 hover:text-white transition cursor-pointer"
+              title="เปิดโหมดกรอบรูปดิจิทัลตั้งโต๊ะ (กันจอดับ)">
+        <span>🖼️</span>
+        <span class="hidden md:inline">กรอบรูป</span>
+      </button>
+      <button id="recenterBtn" type="button"
+              class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-200 hover:text-white active:scale-95 transition cursor-pointer"
+              title="กลับจุดศูนย์กลาง">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0a6.364 6.364 0 11-12.728 0 6.364 6.364 0 0112.728 0z" />
+        </svg>
+      </button>
+    </div>
   </div>
 
-  <!-- FULLSCREEN LIGHTBOX VIEWER (Swipe-down to close + Video Audio Controls + Download) -->
+  <!-- PRIVACY PIN LOCK OVERLAY (B2) -->
+  <div id="pinLockModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl">
+    <div class="hero-glass w-full max-w-xs rounded-3xl p-6 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-2xl mb-3">🔒</div>
+      <h2 class="text-base font-bold text-white">อัลบั้มนี้ล็อกด้วยรหัส PIN</h2>
+      <p id="pinOwnerHint" class="text-xs text-slate-400 mt-1 mb-4">กรุณากรอกรหัส 4-6 หลักเพื่อปลดล็อก</p>
+      <form id="pinUnlockForm" class="space-y-3">
+        <input id="pinUnlockInput" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required
+               placeholder="••••"
+               class="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/20 text-center text-xl font-mono tracking-[0.4em] text-white focus:outline-none focus:border-cyan-400" />
+        <p id="pinErrorMsg" class="hidden text-xs text-rose-400"></p>
+        <button id="pinUnlockBtn" type="submit"
+                class="w-full py-3 rounded-2xl text-sm font-semibold text-slate-950 cursor-pointer"
+                style="background: linear-gradient(135deg, var(--accent), #818cf8);">
+          ปลดล็อกอัลบั้ม
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- GUESTBOOK DRAWER (B5) -->
+  <div id="guestbookDrawer" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4">
+    <div class="hero-glass w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[82dvh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">💬 สมุดเยี่ยม & คำอวยพร</h3>
+          <p class="text-[11px] text-slate-400">ฝากข้อความน่ารักๆ ให้เจ้าของกรอบรูปนี้ได้เลย</p>
+        </div>
+        <button id="closeGuestbookBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="guestbookMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 mb-4 min-h-[120px]"></div>
+      <form id="guestbookForm" class="space-y-2 pt-3 border-t border-white/10">
+        <input id="gbAuthorInput" type="text" required maxlength="60" placeholder="ชื่อของคุณ (เช่น เพื่อนบอส, แม่)"
+               class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+        <div class="flex gap-2">
+          <input id="gbMessageInput" type="text" required maxlength="300" placeholder="เขียนข้อความอวยพรหรือความรู้สึก..."
+                 class="flex-1 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+          <button id="gbSubmitBtn" type="submit"
+                  class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 shrink-0 cursor-pointer"
+                  style="background: var(--accent);">ส่ง</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX VIEWER -->
   <div id="lightbox" role="dialog" aria-modal="true" aria-label="ดูสื่อเต็มจอ">
-    <!-- Top Controls Bar -->
     <div class="fixed top-0 inset-x-0 z-20 px-4 pt-4 pb-3 flex items-center justify-between gap-3"
          style="padding-top: max(1rem, env(safe-area-inset-top));">
+      <span id="lightboxCounter" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-slate-200">1 / 1</span>
       <div class="flex items-center gap-2">
-        <span id="lightboxCounter" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-slate-200">1 / 1</span>
-        <span class="hidden sm:inline text-[11px] text-slate-400">ปัดลงเพื่อปิด</span>
-      </div>
-      <div class="flex items-center gap-2">
+        <button id="lightboxLikeBtn" type="button"
+                class="hero-glass px-3.5 py-2 rounded-full text-xs font-semibold text-rose-200 hover:bg-rose-500/20 flex items-center gap-1.5 transition cursor-pointer">
+          <span>❤️</span><span id="lightboxLikeCount">0</span>
+        </button>
         <button id="lightboxDownloadBtn" type="button"
                 class="hero-glass px-3.5 py-2 rounded-full text-xs font-medium text-white hover:bg-white/15 flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-4 h-4" style="color: var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-          </svg>
-          <span>ดาวน์โหลด</span>
+          <span>⬇ ดาวน์โหลด</span>
         </button>
         <button id="lightboxCloseBtn" type="button"
-                class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
-                aria-label="ปิด">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+                class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ปิด">
+          ✕
         </button>
       </div>
     </div>
 
-    <!-- Prev / Next Navigation Buttons -->
     <button id="lightboxPrevBtn" type="button"
-            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer"
-            aria-label="ก่อนหน้า">
-      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-      </svg>
+            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ก่อนหน้า">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
     </button>
     <button id="lightboxNextBtn" type="button"
-            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer"
-            aria-label="ถัดไป">
-      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-      </svg>
+            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ถัดไป">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
     </button>
 
-    <!-- Swipeable Content Area -->
     <div id="lightboxContentWrap" class="flex flex-col items-center justify-center px-4 w-full">
       <div id="lightboxMediaBox" class="flex items-center justify-center"></div>
       <div id="lightboxCaptionBar" class="mt-4 max-w-lg text-center px-4">
@@ -423,91 +735,96 @@
   </div>
 
   <script>
-    // =========================================================================
-    // [ตั้งค่า SUPABASE] HoloFram Database (Public Read-Only) + รูป/วิดีโอคุณภาพ 100% จาก Cloudflare R2
-    // หากเปิดหน้าโดยไม่มี ?u=username ระบบจะเปิดโหมดตัวอย่างของ "บอส" ให้ลองปัดเล่น 3D ได้ทันที
-    // =========================================================================
     const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
     const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+    const WORKER_API_URL = 'https://holofram-api.bossrachun96.workers.dev';
 
-    const isSupabaseConfigured =
-      HOLOFRAM_SUPABASE_URL &&
-      HOLOFRAM_SUPABASE_ANON_KEY &&
-      !HOLOFRAM_SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
-      !HOLOFRAM_SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+    const supabaseClient = window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
-    const supabaseClient = isSupabaseConfigured
-      ? window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY)
-      : null;
+    const DEFAULT_SETTINGS = {
+      bg_mode: 'space',
+      bg_url: '',
+      bg_dim: 45,
+      bg_blur: 4,
+      card_shape: 'rounded',
+      frame_style: 'neon',
+      default_view: 'spatial',
+      slideshow_interval: 5,
+      music_url: '',
+      music_title: '',
+      pin_enabled: false,
+      guestbook_enabled: true,
+      reactions_enabled: true,
+    };
 
-    // =========================================================================
-    // FALLBACK DEMO DATA (ของ "บอส" — รูปภาพหลากหลายสัดส่วน + วิดีโอตัวอย่าง)
-    // =========================================================================
     const DEMO_PROFILE = {
+      id: 'demo-boss',
       username: 'boss',
       display_name: 'บอส',
-      bio: 'Infinite 3D Memory Album • ความทรงจำสุดพิเศษของบอส',
+      bio: 'Infinite 3D & Slideshow Memory Album • โหมดตัวอย่าง',
       avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=85',
       accent_color: '#22d3ee',
+      gallery_settings: { ...DEFAULT_SETTINGS, card_shape: 'mixed' },
     };
 
     const DEMO_MEDIA = [
-      { id: 'd1', file_type: 'image', aspect: 'portrait', caption: 'แสงไฟนีออนกลางโตเกียวยามค่ำคืน', created_at: '2026-12-18T19:30:00Z', file_url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd2', file_type: 'image', aspect: 'landscape', caption: 'หมอกยามเช้าเหนือทะเลสาบและขุนเขา', created_at: '2026-12-16T06:45:00Z', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd3', file_type: 'video', aspect: 'landscape', duration: '0:05', caption: 'วิดีโอโมเมนต์ธรรมชาติ — แตะเพื่อดูเต็มจอพร้อมเสียง', created_at: '2026-12-15T14:20:00Z', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', poster: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80' },
-      { id: 'd4', file_type: 'image', aspect: 'square', caption: 'กาแฟดริปแก้วโปรดในวันฝนพรำ', created_at: '2026-12-14T09:15:00Z', file_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd5', file_type: 'image', aspect: 'tall', caption: 'ทางช้างเผือกคืนฟ้าเปิดบนยอดดอย', created_at: '2026-12-12T23:10:00Z', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd6', file_type: 'image', aspect: 'portrait', caption: 'เงาสะท้อนแสงอาทิตย์ตกริมทะเล', created_at: '2026-12-10T17:50:00Z', file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd7', file_type: 'video', aspect: 'landscape', duration: '0:12', caption: 'คลื่นทะเลและแสงแดดอุ่นๆ ช่วงบ่าย', created_at: '2026-12-08T16:10:00Z', file_url: 'https://www.w3schools.com/html/mov_bbb.mp4', poster: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=800&q=80' },
-      { id: 'd8', file_type: 'image', aspect: 'landscape', caption: 'ถนนสายโรแมนติกท่ามกลางใบไม้เปลี่ยนสี', created_at: '2026-12-06T15:00:00Z', file_url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd9', file_type: 'image', aspect: 'square', caption: 'มุมถ่ายภาพสถาปัตยกรรมแสงเงา', created_at: '2026-12-04T11:40:00Z', file_url: 'https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd10', file_type: 'image', aspect: 'portrait', caption: 'ทริปเดินป่ากับแสงแดดลอดผ่านทิวสน', created_at: '2026-12-02T08:30:00Z', file_url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd11', file_type: 'image', aspect: 'tall', caption: 'โคมไฟเมืองเก่าในคืนฤดูหนาว', created_at: '2026-11-28T20:15:00Z', file_url: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd12', file_type: 'image', aspect: 'landscape', caption: 'คืนแคมป์ปิ้งใต้แสงดาวและกองไฟ', created_at: '2026-11-25T21:00:00Z', file_url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd13', file_type: 'image', aspect: 'square', caption: 'โมเมนต์ถ่ายสตรีทโฟโต้ในเมืองใหญ่', created_at: '2026-11-21T18:20:00Z', file_url: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd14', file_type: 'image', aspect: 'portrait', caption: 'วิวหน้าต่างเครื่องบินเหนือทะเลเมฆสีชมพู', created_at: '2026-11-18T07:05:00Z', file_url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd15', file_type: 'image', aspect: 'landscape', caption: 'สะพานแขวนในม่านหมอกยามเย็น', created_at: '2026-11-14T17:40:00Z', file_url: 'https://images.unsplash.com/photo-1449034446853-66c86144b0ad?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd16', file_type: 'image', aspect: 'portrait', caption: 'แสงออโรร่าสีเขียวมรกตกลางท้องฟ้า', created_at: '2026-11-10T22:55:00Z', file_url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd17', file_type: 'image', aspect: 'square', caption: 'เก็บภาพความทรงจำไว้ด้วยกล้องฟิล์ม', created_at: '2026-11-05T13:15:00Z', file_url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd18', file_type: 'image', aspect: 'tall', caption: 'คลื่นสีครามกระทบโขดหินยามเช้า', created_at: '2026-11-01T06:20:00Z', file_url: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd1', file_type: 'image', album_tag: 'โตเกียว', is_pinned: true, likes_count: 24, aspect: 'portrait', caption: 'แสงไฟนีออนกลางโตเกียวยามค่ำคืน', created_at: '2026-12-18T19:30:00Z', file_url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd2', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 19, aspect: 'landscape', caption: 'หมอกยามเช้าเหนือทะเลสาบและขุนเขา', created_at: '2026-12-16T06:45:00Z', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd3', file_type: 'video', album_tag: 'ธรรมชาติ', likes_count: 15, aspect: 'landscape', duration: '0:05', caption: 'วิดีโอโมเมนต์ธรรมชาติ — แตะเพื่อดูเต็มจอพร้อมเสียง', created_at: '2026-12-15T14:20:00Z', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', poster: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80' },
+      { id: 'd4', file_type: 'image', album_tag: 'คาเฟ่', likes_count: 12, aspect: 'square', caption: 'กาแฟดริปแก้วโปรดในวันฝนพรำ', created_at: '2026-12-14T09:15:00Z', file_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd5', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 31, aspect: 'tall', caption: 'ทางช้างเผือกคืนฟ้าเปิดบนยอดดอย', created_at: '2026-12-12T23:10:00Z', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd6', file_type: 'image', album_tag: 'ทะเล', likes_count: 18, aspect: 'portrait', caption: 'เงาสะท้อนแสงอาทิตย์ตกริมทะเล', created_at: '2026-12-10T17:50:00Z', file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd7', file_type: 'video', album_tag: 'ทะเล', likes_count: 11, aspect: 'landscape', duration: '0:12', caption: 'คลื่นทะเลและแสงแดดอุ่นๆ ช่วงบ่าย', created_at: '2026-12-08T16:10:00Z', file_url: 'https://www.w3schools.com/html/mov_bbb.mp4', poster: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=800&q=80' },
+      { id: 'd8', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 9, aspect: 'landscape', caption: 'ถนนสายโรแมนติกท่ามกลางใบไม้เปลี่ยนสี', created_at: '2026-12-06T15:00:00Z', file_url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd9', file_type: 'image', album_tag: 'โตเกียว', likes_count: 14, aspect: 'square', caption: 'มุมถ่ายภาพสถาปัตยกรรมแสงเงา', created_at: '2026-12-04T11:40:00Z', file_url: 'https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd10', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 20, aspect: 'portrait', caption: 'ทริปเดินป่ากับแสงแดดลอดผ่านทิวสน', created_at: '2026-12-02T08:30:00Z', file_url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd11', file_type: 'image', album_tag: 'โตเกียว', likes_count: 27, aspect: 'tall', caption: 'โคมไฟเมืองเก่าในคืนฤดูหนาว', created_at: '2026-11-28T20:15:00Z', file_url: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd12', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 16, aspect: 'landscape', caption: 'คืนแคมป์ปิ้งใต้แสงดาวและกองไฟ', created_at: '2026-11-25T21:00:00Z', file_url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1000&q=85' },
     ];
 
-    // State
+    const DEMO_GUESTBOOK = [
+      { id: 'dgb1', author_name: 'น้องมิว', message: 'กรอบรูป 3 มิติสวยมากเลย กดดูโหมดสไลด์ก็ลื่นสุดๆ ✨', created_at: '2026-12-20T10:00:00Z' },
+      { id: 'dgb2', author_name: 'ทีมเพื่อนสนิท', message: 'ทริปโตเกียวกับภูเขาภาพคมชัดมากครับ!', created_at: '2026-12-19T14:30:00Z' },
+    ];
+
+    // App State
+    let activeProfile = { ...DEMO_PROFILE };
+    let settings = { ...DEFAULT_SETTINGS };
+    let isDemoAlbum = true;
     let allMedia = [];
     let activeMedia = [];
+    let guestbookList = [];
     let currentCategory = 'all';
+    let currentAlbumTag = '';
+    let currentView = 'spatial'; // 'spatial' | 'slideshow' | 'grid'
     let currentLightboxIndex = -1;
+
+    // Slideshow State
+    let slideIndex = 0;
+    let slideAutoPlaying = false;
+    let slideIntervalSec = 5;
+    let slideTimerId = null;
+    let slideProgressStart = 0;
+    let slideProgressRaf = null;
+    let isKioskMode = false;
+    let wakeLockSentinel = null;
 
     // Spatial Physics State
     const stage = document.getElementById('spatialStage');
     let cards = [];
-    let worldW = 1600;
-    let worldH = 1600;
-    let camX = 0;
-    let camY = 0;
-    let velX = 0;
-    let velY = 0;
-    let targetCamX = null;
-    let targetCamY = null;
+    let worldW = 1600, worldH = 1600;
+    let camX = 0, camY = 0, velX = 0, velY = 0;
+    let targetCamX = null, targetCamY = null;
     let zoomScale = 1;
-    let isPointerDown = false;
-    let activePointerId = null;
-    let lastPointerX = 0;
-    let lastPointerY = 0;
-    let downX = 0;
-    let downY = 0;
-    let dragDistance = 0;
+    let isPointerDown = false, activePointerId = null;
+    let lastPointerX = 0, lastPointerY = 0, downX = 0, downY = 0, dragDistance = 0;
     let hasDraggedOnce = false;
-    let lastFrameTime = performance.now();
-    let idleTime = 0;
-    let rafId = null;
-
-    // Pinch zoom tracking
+    let lastFrameTime = performance.now(), idleTime = 0, rafId = null;
     const activePointers = new Map();
-    let initialPinchDist = null;
-    let initialPinchZoom = 1;
+    let initialPinchDist = null, initialPinchZoom = 1;
 
-    // Deterministic seeded PRNG for artistic, repeatable spatial collage
     function mulberry32(seed) {
       return function () {
         let t = (seed += 0x6d2b79f5);
@@ -525,50 +842,226 @@
       return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
     }
 
-    function applyProfileUI(profile, isDemo) {
-      const accent = /^#[0-9A-Fa-f]{6}$/.test(profile.accent_color || '') ? profile.accent_color : '#22d3ee';
-      document.documentElement.style.setProperty('--accent', accent);
-      document.documentElement.style.setProperty('--accent-rgb', hexToRgb(accent));
-
-      document.getElementById('ownerName').textContent = profile.display_name || profile.username || 'HoloFram';
-      document.getElementById('ownerBio').textContent = profile.bio || `@${profile.username || 'gallery'}`;
-      document.getElementById('ownerAvatar').src =
-        profile.avatar_url || DEMO_PROFILE.avatar_url;
-      document.title = `${profile.display_name || 'HoloFram'} — 3D Memory Gallery`;
-
-      const demoPill = document.getElementById('demoPill');
-      if (isDemo) demoPill.classList.remove('hidden');
-      else demoPill.classList.add('hidden');
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function formatDuration(sec) {
-      if (!sec || !Number.isFinite(sec)) return 'VIDEO';
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    function formatThaiDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function resolveShapeForIndex(idx) {
+      const shape = settings.card_shape || 'rounded';
+      if (shape !== 'mixed') return shape;
+      const cycle = ['rounded', 'circle', 'hexagon', 'polaroid', 'diamond', 'circle', 'rounded'];
+      return cycle[idx % cycle.length];
     }
 
     // =========================================================================
-    // BUILD ORGANIC 3D SPATIAL LAYOUT (Freeform Collage with Depth Z-Layers)
+    // APPLY PROFILE + THEME + BACKGROUND + MUSIC (A2, B1, B5)
+    // =========================================================================
+    function applyProfileAndTheme(profile, isDemo) {
+      activeProfile = profile;
+      isDemoAlbum = isDemo;
+      settings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+      slideIntervalSec = Number(settings.slideshow_interval || 5);
+      document.getElementById('slideSpeedBtn').textContent = `${slideIntervalSec}วิ`;
+
+      const accent = /^#[0-9A-Fa-f]{6}$/.test(profile.accent_color || '') ? profile.accent_color : '#22d3ee';
+      document.documentElement.style.setProperty('--accent', accent);
+      document.documentElement.style.setProperty('--accent-rgb', hexToRgb(accent));
+      document.documentElement.style.setProperty('--bg-dim', (Number(settings.bg_dim ?? 45) / 100).toFixed(2));
+      document.documentElement.style.setProperty('--bg-blur', `${Number(settings.bg_blur ?? 4)}px`);
+
+      document.getElementById('ownerName').textContent = profile.display_name || profile.username || 'HoloFram';
+      document.getElementById('ownerBio').textContent = profile.bio || `@${profile.username || 'gallery'}`;
+      document.getElementById('ownerAvatar').src = profile.avatar_url || DEMO_PROFILE.avatar_url;
+      document.title = `${profile.display_name || 'HoloFram'} — 3D & Slideshow Gallery`;
+
+      document.getElementById('demoPill').classList.toggle('hidden', !isDemo);
+
+      // Background Mode
+      document.body.classList.remove('theme-space', 'theme-pure_black', 'theme-light');
+      const bgLayer = document.getElementById('customBgLayer');
+      const bgImg = document.getElementById('customBgImg');
+      const bgVid = document.getElementById('customBgVideo');
+      bgLayer.classList.add('hidden');
+      bgImg.classList.add('hidden');
+      bgVid.classList.add('hidden');
+      bgVid.pause();
+
+      if (settings.bg_mode === 'pure_black') {
+        document.body.classList.add('theme-pure_black');
+      } else if (settings.bg_mode === 'light') {
+        document.body.classList.add('theme-light');
+      } else if (settings.bg_mode === 'custom_image' && settings.bg_url) {
+        document.body.classList.add('theme-pure_black');
+        bgImg.src = settings.bg_url;
+        bgImg.classList.remove('hidden');
+        bgLayer.classList.remove('hidden');
+      } else if (settings.bg_mode === 'custom_video' && settings.bg_url) {
+        document.body.classList.add('theme-pure_black');
+        bgVid.src = settings.bg_url;
+        bgVid.classList.remove('hidden');
+        bgLayer.classList.remove('hidden');
+        bgVid.play().catch(() => {});
+      } else {
+        document.body.classList.add('theme-space');
+      }
+
+      // Music Toggle (B1)
+      const musicBtn = document.getElementById('musicToggleBtn');
+      const bgAudio = document.getElementById('bgMusicAudio');
+      if (settings.music_url) {
+        bgAudio.src = settings.music_url;
+        document.getElementById('musicToggleLabel').textContent = settings.music_title || 'เปิดเพลง';
+        musicBtn.classList.remove('hidden');
+      } else {
+        musicBtn.classList.add('hidden');
+      }
+
+      // Guestbook & Reactions Visibility (B5)
+      document.getElementById('openGuestbookBtn').classList.toggle('hidden', settings.guestbook_enabled === false);
+      const hideLikes = settings.reactions_enabled === false;
+      document.getElementById('lightboxLikeBtn').classList.toggle('hidden', hideLikes);
+      document.getElementById('slideLikeBtn').classList.toggle('hidden', hideLikes);
+    }
+
+    // Background Music Button Handler
+    const bgMusicAudio = document.getElementById('bgMusicAudio');
+    const musicToggleBtn = document.getElementById('musicToggleBtn');
+    musicToggleBtn.addEventListener('click', () => {
+      if (bgMusicAudio.paused) {
+        bgMusicAudio.play().then(() => {
+          musicToggleBtn.classList.add('music-playing');
+        }).catch(() => {});
+      } else {
+        bgMusicAudio.pause();
+        musicToggleBtn.classList.remove('music-playing');
+      }
+    });
+
+    // =========================================================================
+    // ALBUM TAG PILLS & FILTERING (B3)
+    // =========================================================================
+    function renderAlbumTagPills() {
+      const container = document.getElementById('albumTagPills');
+      const tags = Array.from(new Set(allMedia.map((m) => (m.album_tag || '').trim()).filter(Boolean)));
+      if (!tags.length) {
+        container.innerHTML = '';
+        currentAlbumTag = '';
+        return;
+      }
+      container.innerHTML = [
+        `<button type="button" data-tag="" class="tag-chip ${!currentAlbumTag ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-white/10 cursor-pointer">ทุกแท็ก</button>`,
+        ...tags.map(
+          (t) =>
+            `<button type="button" data-tag="${escapeHtml(t)}" class="tag-chip ${currentAlbumTag === t ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-white/10 cursor-pointer">🏷️ ${escapeHtml(t)}</button>`
+        ),
+      ].join('');
+      container.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentAlbumTag = btn.dataset.tag || '';
+          applyFiltersAndRender();
+        });
+      });
+    }
+
+    function applyFiltersAndRender() {
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.cat === currentCategory);
+      });
+      renderAlbumTagPills();
+
+      activeMedia = allMedia.filter((m) => {
+        if (currentCategory !== 'all' && m.file_type !== currentCategory) return false;
+        if (currentAlbumTag && (m.album_tag || '').trim() !== currentAlbumTag) return false;
+        return true;
+      });
+
+      const emptyState = document.getElementById('emptyGalleryState');
+      emptyState.classList.toggle('hidden', activeMedia.length > 0);
+
+      buildSpatialCanvas(activeMedia);
+      renderGridStage();
+      if (slideIndex >= activeMedia.length) slideIndex = 0;
+      if (currentView === 'slideshow') renderCurrentSlide();
+    }
+
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentCategory = btn.dataset.cat;
+        applyFiltersAndRender();
+      });
+    });
+    document.getElementById('resetFilterBtn').addEventListener('click', () => {
+      currentCategory = 'all';
+      currentAlbumTag = '';
+      applyFiltersAndRender();
+    });
+
+    // =========================================================================
+    // VIEW SWITCHER (3D SPATIAL / SLIDESHOW / GRID)
+    // =========================================================================
+    function switchView(view) {
+      currentView = view;
+      document.querySelectorAll('.view-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === view);
+      });
+
+      const spatialEl = document.getElementById('spatialStage');
+      const slideEl = document.getElementById('slideshowStage');
+      const gridEl = document.getElementById('gridStage');
+      const recenterBtn = document.getElementById('recenterBtn');
+      const gestureHint = document.getElementById('gestureHint');
+
+      if (view === 'spatial') {
+        stopSlideAutoPlay();
+        spatialEl.style.display = 'block';
+        slideEl.classList.remove('active');
+        gridEl.classList.remove('active');
+        recenterBtn.classList.remove('hidden');
+        gestureHint.classList.remove('hidden');
+      } else if (view === 'slideshow') {
+        pauseAllCanvasPreviews();
+        spatialEl.style.display = 'none';
+        slideEl.classList.add('active');
+        gridEl.classList.remove('active');
+        recenterBtn.classList.add('hidden');
+        gestureHint.classList.add('hidden');
+        renderCurrentSlide();
+      } else {
+        stopSlideAutoPlay();
+        pauseAllCanvasPreviews();
+        spatialEl.style.display = 'none';
+        slideEl.classList.remove('active');
+        gridEl.classList.add('active');
+        recenterBtn.classList.add('hidden');
+        gestureHint.classList.add('hidden');
+        renderGridStage();
+      }
+    }
+
+    document.querySelectorAll('.view-pill').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    // =========================================================================
+    // VIEW 1: 3D SPATIAL CANVAS (With 7 Shapes & 3 Frame Styles!)
     // =========================================================================
     function buildSpatialCanvas(items) {
       stage.innerHTML = '';
       cards = [];
+      if (!items.length) return;
 
-      const emptyState = document.getElementById('emptyGalleryState');
-      if (!items.length) {
-        emptyState.classList.remove('hidden');
-        return;
-      }
-      emptyState.classList.add('hidden');
-
-      // Duplicate small datasets seamlessly into spatial tiles so the infinite 3D field feels rich & full
-      const minCards = window.innerWidth < 640 ? 16 : 22;
+      const minCards = window.innerWidth < 640 ? 14 : 20;
       const spatialItems = [];
       let copyIdx = 0;
       while (spatialItems.length < Math.max(items.length, minCards)) {
         for (let i = 0; i < items.length; i++) {
-          spatialItems.push({ item: items[i], sourceIndex: i, instanceId: `${items[i].id}_${copyIdx}` });
+          spatialItems.push({ item: items[i], sourceIndex: i });
           if (spatialItems.length >= Math.max(items.length, minCards)) break;
         }
         copyIdx++;
@@ -576,332 +1069,230 @@
 
       const count = spatialItems.length;
       const isMobile = window.innerWidth < 640;
-      const baseUnit = isMobile ? 168 : 220;
-
-      // Calculate organic virtual world dimensions for seamless infinite wrapping
+      const baseUnit = isMobile ? 164 : 216;
       const cols = Math.max(4, Math.ceil(Math.sqrt(count * (isMobile ? 0.9 : 1.35))));
       const rows = Math.max(4, Math.ceil(count / cols));
-      const cellW = baseUnit * 1.18;
-      const cellH = baseUnit * 1.24;
+      const cellW = baseUnit * 1.22;
+      const cellH = baseUnit * 1.28;
       worldW = cols * cellW;
       worldH = rows * cellH;
 
       const rand = mulberry32(20261224 + count * 97);
       const aspectPresets = [
-        { name: 'portrait', w: 0.92, h: 1.24 },
-        { name: 'landscape', w: 1.26, h: 0.88 },
+        { name: 'portrait', w: 0.92, h: 1.22 },
+        { name: 'landscape', w: 1.24, h: 0.88 },
         { name: 'square', w: 1.0, h: 1.0 },
-        { name: 'tall', w: 0.84, h: 1.34 },
+        { name: 'tall', w: 0.86, h: 1.3 },
       ];
 
-      // Shuffle slot indices organically so layers & aspect ratios mix naturally (not grid-like)
       const slots = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          slots.push({ r, c });
-        }
-      }
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push({ r, c });
       for (let i = slots.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [slots[i], slots[j]] = [slots[j], slots[i]];
       }
 
+      const frameClass = `frame-${settings.frame_style || 'neon'}`;
+
       spatialItems.forEach((entry, idx) => {
         const { item, sourceIndex } = entry;
         const slot = slots[idx % slots.length];
+        const cardShape = resolveShapeForIndex(idx);
+        const isSquareShape = ['circle', 'hexagon', 'diamond', 'heart'].includes(cardShape);
 
-        // Assign 3 Depth Layers: 0 = Deep (back), 1 = Mid, 2 = Focal (front)
+        // Pin item 0 right near center in focal layer!
+        const isFeaturedFirst = idx === 0;
         const layerRoll = idx % 7;
-        let layerName = 'mid';
-        let depth = 0.86;
-        let baseScale = 0.92;
-        let baseOpacity = 0.92;
-        let baseBlur = 0.35;
-        let zIndex = 20;
+        let layerName = 'mid', depth = 0.86, baseScale = 0.92, baseOpacity = 0.93, baseBlur = 0, zIndex = 20;
 
-        if (layerRoll === 0 || layerRoll === 4) {
-          // Deep Layer (Back) — smaller, softer blur, slower parallax
+        if (isFeaturedFirst || layerRoll === 2 || layerRoll === 5) {
+          layerName = 'focal';
+          depth = 1.12 + rand() * 0.1;
+          baseScale = isFeaturedFirst ? 1.16 : 1.04 + rand() * 0.1;
+          baseOpacity = 1.0;
+          baseBlur = 0;
+          zIndex = isFeaturedFirst ? 44 : 34 + Math.floor(rand() * 8);
+        } else if (layerRoll === 0 || layerRoll === 4) {
           layerName = 'deep';
           depth = 0.56 + rand() * 0.1;
           baseScale = 0.68 + rand() * 0.1;
-          baseOpacity = 0.62 + rand() * 0.14;
-          baseBlur = 1.9 + rand() * 1.1;
+          baseOpacity = 0.64 + rand() * 0.14;
+          baseBlur = 1.6 + rand() * 1.0;
           zIndex = 8 + Math.floor(rand() * 6);
-        } else if (layerRoll === 2 || layerRoll === 5) {
-          // Focal Layer (Front) — largest, crispest, fastest parallax
-          layerName = 'focal';
-          depth = 1.12 + rand() * 0.12;
-          baseScale = 1.05 + rand() * 0.12;
-          baseOpacity = 1.0;
-          baseBlur = 0;
-          zIndex = 34 + Math.floor(rand() * 8);
         } else {
-          // Mid Layer
           layerName = 'mid';
           depth = 0.82 + rand() * 0.12;
           baseScale = 0.88 + rand() * 0.1;
-          baseOpacity = 0.88 + rand() * 0.1;
-          baseBlur = rand() < 0.45 ? 0.5 : 0;
+          baseOpacity = 0.9;
+          baseBlur = rand() < 0.35 ? 0.5 : 0;
           zIndex = 20 + Math.floor(rand() * 8);
         }
 
-        // Aspect Ratio Variety
-        let preset = aspectPresets.find((p) => p.name === item.aspect);
-        if (!preset) {
-          preset = aspectPresets[Math.floor(rand() * aspectPresets.length)];
+        let width, height;
+        if (isSquareShape) {
+          width = Math.round(baseUnit * 1.06);
+          height = width;
+        } else if (cardShape === 'polaroid') {
+          width = Math.round(baseUnit * 0.98);
+          height = Math.round(baseUnit * 1.18);
+        } else {
+          const preset = aspectPresets.find((p) => p.name === item.aspect) || aspectPresets[Math.floor(rand() * aspectPresets.length)];
+          width = Math.round(baseUnit * preset.w);
+          height = Math.round(baseUnit * preset.h);
         }
-        const width = Math.round(baseUnit * preset.w);
-        const height = Math.round(baseUnit * preset.h);
 
-        // Organic jitter inside cell (allows tasteful partial overlap, breaks any grid feeling)
-        const jitterX = (rand() - 0.5) * cellW * 0.72;
-        const jitterY = (rand() - 0.5) * cellH * 0.72;
-        const baseX = (slot.c + 0.5) * cellW + jitterX - worldW / 2;
-        const baseY = (slot.r + 0.5) * cellH + jitterY - worldH / 2;
-
-        // Organic Tilt: -8deg to +8deg alternating feel
-        const tiltSign = idx % 2 === 0 ? 1 : -1;
-        const tilt = tiltSign * (2.2 + rand() * 5.8);
-
-        // Micro ambient float phase
+        const baseX = isFeaturedFirst ? 0 : (slot.c + 0.5) * cellW + (rand() - 0.5) * cellW * 0.68 - worldW / 2;
+        const baseY = isFeaturedFirst ? 0 : (slot.r + 0.5) * cellH + (rand() - 0.5) * cellH * 0.68 - worldH / 2;
+        const tilt = isFeaturedFirst ? 0 : (idx % 2 === 0 ? 1 : -1) * (2 + rand() * 5.5);
         const floatPhase = rand() * Math.PI * 2;
-        const floatAmp = layerName === 'focal' ? 5.5 : layerName === 'mid' ? 4 : 2.5;
+        const floatAmp = layerName === 'focal' ? 5 : layerName === 'mid' ? 3.5 : 2;
 
-        // Create DOM Card
         const el = document.createElement('div');
-        el.className = `spatial-card layer-${layerName}`;
+        el.className = `spatial-card layer-${layerName} shape-${cardShape} ${frameClass}`;
         el.style.width = `${width}px`;
         el.style.height = `${height}px`;
         el.style.zIndex = String(zIndex);
-        if (baseBlur > 0.05) {
+        if (baseBlur > 0.05 && !['hexagon', 'diamond', 'heart'].includes(cardShape)) {
           el.style.filter = `blur(${baseBlur.toFixed(1)}px)`;
         }
 
+        const shell = document.createElement('div');
+        shell.className = 'card-media-shell';
         let videoEl = null;
+
         if (item.file_type === 'video') {
-          el.innerHTML = `
-            <video src="${item.file_url}"
-                   ${item.poster ? `poster="${item.poster}"` : ''}
-                   muted loop playsinline preload="metadata"></video>
+          shell.innerHTML = `
+            <video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted loop playsinline preload="metadata"></video>
             <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div class="video-play-orb w-12 h-12 rounded-full flex items-center justify-center">
-                <svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z"/>
-                </svg>
+              <div class="video-play-orb w-11 h-11 rounded-full flex items-center justify-center">
+                <svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
               </div>
             </div>
-            <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/55 backdrop-blur-md text-white/95 border border-white/15 flex items-center gap-1 pointer-events-none">
-              <span class="w-1.5 h-1.5 rounded-full" style="background: var(--accent);"></span>
-              <span class="video-dur-label">${item.duration || 'VIDEO'}</span>
-            </div>
           `;
-          videoEl = el.querySelector('video');
-          const durLabel = el.querySelector('.video-dur-label');
-          videoEl.addEventListener('loadedmetadata', () => {
-            if (!item.duration && videoEl.duration) {
-              durLabel.textContent = formatDuration(videoEl.duration);
-            }
-          });
+          videoEl = shell.querySelector('video');
         } else {
           const img = document.createElement('img');
           img.src = item.file_url;
           img.alt = item.caption || 'Memory';
           img.loading = layerName === 'deep' ? 'lazy' : 'eager';
           img.decoding = 'async';
-          el.appendChild(img);
+          shell.appendChild(img);
         }
 
-        // Open Lightbox on clean Tap (when user didn't drag)
+        if (cardShape === 'polaroid') {
+          const cap = document.createElement('div');
+          cap.className = 'polaroid-caption';
+          cap.textContent = item.caption || (item.album_tag ? `#${item.album_tag}` : 'HoloFram');
+          shell.appendChild(cap);
+        }
+
+        el.appendChild(shell);
         el.addEventListener('click', (e) => {
           if (dragDistance > 8) return;
           e.stopPropagation();
           openLightbox(sourceIndex);
         });
-
         stage.appendChild(el);
 
-        cards.push({
-          el,
-          videoEl,
-          item,
-          sourceIndex,
-          baseX,
-          baseY,
-          width,
-          height,
-          depth,
-          baseScale,
-          baseOpacity,
-          baseBlur,
-          tilt,
-          floatPhase,
-          floatAmp,
-          isPlayingPreview: false,
-        });
+        cards.push({ el, videoEl, item, sourceIndex, baseX, baseY, width, height, depth, baseScale, baseOpacity, tilt, floatPhase, floatAmp, isPlayingPreview: false });
       });
 
-      // Reset camera gently to center
-      camX = 0;
-      camY = 0;
-      velX = 0;
-      velY = 0;
-      targetCamX = null;
-      targetCamY = null;
+      camX = 0; camY = 0; velX = 0; velY = 0; targetCamX = null; targetCamY = null;
     }
 
-    // =========================================================================
-    // 60FPS SPATIAL RENDER LOOP (Infinite Toroidal Wrap + Parallax + Focus)
-    // =========================================================================
     function wrapCoord(val, span) {
       const half = span * 0.5;
       return ((((val + half) % span) + span) % span) - half;
     }
 
     function animateSpatial(now) {
-      const dt = Math.min(32, now - lastFrameTime) / 16.6667; // Normalized to 60fps
+      const dt = Math.min(32, now - lastFrameTime) / 16.6667;
       lastFrameTime = now;
       idleTime += dt * 0.018;
 
-      // Smooth Recenter Animation or Momentum Inertia
-      if (targetCamX !== null && targetCamY !== null) {
-        camX += (targetCamX - camX) * 0.12 * dt;
-        camY += (targetCamY - camY) * 0.12 * dt;
-        if (Math.hypot(targetCamX - camX, targetCamY - camY) < 0.8) {
-          camX = targetCamX;
-          camY = targetCamY;
-          targetCamX = null;
-          targetCamY = null;
+      if (currentView === 'spatial' && cards.length) {
+        if (targetCamX !== null && targetCamY !== null) {
+          camX += (targetCamX - camX) * 0.12 * dt;
+          camY += (targetCamY - camY) * 0.12 * dt;
+          if (Math.hypot(targetCamX - camX, targetCamY - camY) < 0.8) {
+            camX = targetCamX; camY = targetCamY; targetCamX = null; targetCamY = null;
+          }
+        } else if (!isPointerDown) {
+          camX += velX * dt; camY += velY * dt;
+          const friction = Math.pow(0.935, dt);
+          velX *= friction; velY *= friction;
+          if (Math.abs(velX) < 0.03) velX = 0;
+          if (Math.abs(velY) < 0.03) velY = 0;
         }
-      } else if (!isPointerDown) {
-        camX += velX * dt;
-        camY += velY * dt;
-        const friction = Math.pow(0.935, dt);
-        velX *= friction;
-        velY *= friction;
-        if (Math.abs(velX) < 0.03) velX = 0;
-        if (Math.abs(velY) < 0.03) velY = 0;
-      }
 
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const centerX = vw * 0.5;
-      const centerY = vh * 0.52;
-      const maxFocusDist = Math.hypot(vw * 0.55, vh * 0.55);
-      const videoPreviewRadius = Math.min(vw, vh) * 0.34;
-      const lightboxOpen = currentLightboxIndex !== -1;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const centerX = vw * 0.5, centerY = vh * 0.53;
+        const maxFocusDist = Math.hypot(vw * 0.55, vh * 0.55);
+        const videoPreviewRadius = Math.min(vw, vh) * 0.34;
+        const lightboxOpen = currentLightboxIndex !== -1;
 
-      for (let i = 0; i < cards.length; i++) {
-        const c = cards[i];
+        for (let i = 0; i < cards.length; i++) {
+          const c = cards[i];
+          const wrappedX = wrapCoord(c.baseX + camX * c.depth, worldW);
+          const wrappedY = wrapCoord(c.baseY + camY * c.depth, worldH);
+          const floatX = Math.cos(idleTime + c.floatPhase) * c.floatAmp * 0.55;
+          const floatY = Math.sin(idleTime * 1.15 + c.floatPhase) * c.floatAmp;
+          const screenX = centerX + wrappedX * zoomScale + floatX;
+          const screenY = centerY + wrappedY * zoomScale + floatY;
+          const distFromCenter = Math.hypot(screenX - centerX, screenY - centerY);
+          const normDist = Math.min(1, distFromCenter / maxFocusDist);
+          const finalScale = (c.baseScale + (1 - normDist * normDist) * 0.14) * zoomScale;
+          const finalOpacity = Math.min(1, c.baseOpacity * Math.max(0.28, 1 - Math.pow(normDist, 2.4) * 0.45));
 
-        // Parallax camera offset scaled by card Z-depth (front cards move faster than deep cards!)
-        const parX = c.baseX + camX * c.depth;
-        const parY = c.baseY + camY * c.depth;
+          c.el.style.transform = `translate3d(${(screenX - c.width * 0.5).toFixed(1)}px, ${(screenY - c.height * 0.5).toFixed(1)}px, 0) scale(${finalScale.toFixed(3)}) rotate(${c.tilt.toFixed(2)}deg)`;
+          c.el.style.opacity = finalOpacity.toFixed(3);
 
-        // Infinite Toroidal Wrapping so dragging 4 directions never runs out of memories
-        const wrappedX = wrapCoord(parX, worldW);
-        const wrappedY = wrapCoord(parY, worldH);
-
-        // Subtle living ambient float
-        const floatX = Math.cos(idleTime + c.floatPhase) * c.floatAmp * 0.55;
-        const floatY = Math.sin(idleTime * 1.15 + c.floatPhase) * c.floatAmp;
-
-        const screenX = centerX + wrappedX * zoomScale + floatX;
-        const screenY = centerY + wrappedY * zoomScale + floatY;
-
-        // Proximity to viewport center (Apple Watch-inspired gentle spatial magnification)
-        const distFromCenter = Math.hypot(screenX - centerX, screenY - centerY);
-        const normDist = Math.min(1, distFromCenter / maxFocusDist);
-        const centerBoost = (1 - normDist * normDist) * 0.14;
-        const finalScale = (c.baseScale + centerBoost) * zoomScale;
-
-        // Smooth edge fade
-        const edgeFade = Math.max(0.28, 1 - Math.pow(normDist, 2.4) * 0.45);
-        const finalOpacity = Math.min(1, c.baseOpacity * edgeFade);
-
-        // GPU-composited transform ONLY (60fps zero reflow!)
-        const tx = screenX - c.width * 0.5;
-        const ty = screenY - c.height * 0.5;
-        c.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${finalScale.toFixed(3)}) rotate(${c.tilt.toFixed(2)}deg)`;
-        c.el.style.opacity = finalOpacity.toFixed(3);
-
-        // Auto muted-loop video preview when gliding near viewport center
-        if (c.videoEl) {
-          const shouldPreview = !lightboxOpen && distFromCenter < videoPreviewRadius;
-          if (shouldPreview && !c.isPlayingPreview) {
-            c.isPlayingPreview = true;
-            c.el.classList.add('is-previewing');
-            c.videoEl.play().catch(() => {});
-          } else if (!shouldPreview && c.isPlayingPreview) {
-            c.isPlayingPreview = false;
-            c.el.classList.remove('is-previewing');
-            c.videoEl.pause();
+          if (c.videoEl) {
+            const shouldPreview = !lightboxOpen && distFromCenter < videoPreviewRadius;
+            if (shouldPreview && !c.isPlayingPreview) {
+              c.isPlayingPreview = true; c.el.classList.add('is-previewing'); c.videoEl.play().catch(() => {});
+            } else if (!shouldPreview && c.isPlayingPreview) {
+              c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause();
+            }
           }
         }
       }
-
       rafId = requestAnimationFrame(animateSpatial);
     }
 
-    // =========================================================================
-    // TOUCH / MOUSE 4-DIRECTION PAN + INERTIA + WHEEL + PINCH ZOOM
-    // =========================================================================
+    // Spatial Pointer / Wheel Controls
     stage.addEventListener('pointerdown', (e) => {
-      if (currentLightboxIndex !== -1) return;
+      if (currentView !== 'spatial' || currentLightboxIndex !== -1) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
       if (activePointers.size === 2) {
         const pts = Array.from(activePointers.values());
         initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        initialPinchZoom = zoomScale;
-        isPointerDown = false;
-        return;
+        initialPinchZoom = zoomScale; isPointerDown = false; return;
       }
-
-      isPointerDown = true;
-      activePointerId = e.pointerId;
-      targetCamX = null;
-      targetCamY = null;
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
-      downX = e.clientX;
-      downY = e.clientY;
-      dragDistance = 0;
-      velX = 0;
-      velY = 0;
+      isPointerDown = true; activePointerId = e.pointerId;
+      targetCamX = null; targetCamY = null;
+      lastPointerX = e.clientX; lastPointerY = e.clientY;
+      downX = e.clientX; downY = e.clientY; dragDistance = 0; velX = 0; velY = 0;
       stage.classList.add('dragging');
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (activePointers.has(e.pointerId)) {
-        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      }
-
-      // Two-finger pinch zoom
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activePointers.size === 2 && initialPinchDist) {
         const pts = Array.from(activePointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        const nextZoom = initialPinchZoom * (dist / initialPinchDist);
-        zoomScale = Math.max(0.68, Math.min(1.45, nextZoom));
+        zoomScale = Math.max(0.68, Math.min(1.45, initialPinchZoom * (dist / initialPinchDist)));
         return;
       }
-
       if (!isPointerDown || e.pointerId !== activePointerId) return;
-
-      const dx = e.clientX - lastPointerX;
-      const dy = e.clientY - lastPointerY;
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
-
+      const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX; lastPointerY = e.clientY;
       dragDistance = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (dragDistance > 12 && !hasDraggedOnce) {
         hasDraggedOnce = true;
         document.getElementById('gestureHint').classList.add('faded');
       }
-
-      camX += dx / zoomScale;
-      camY += dy / zoomScale;
-
-      // Smooth velocity sampling for silky inertia flick
+      camX += dx / zoomScale; camY += dy / zoomScale;
       velX = velX * 0.45 + (dx / zoomScale) * 0.55;
       velY = velY * 0.45 + (dy / zoomScale) * 0.55;
     });
@@ -910,146 +1301,395 @@
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) initialPinchDist = null;
       if (e.pointerId === activePointerId) {
-        isPointerDown = false;
-        activePointerId = null;
-        stage.classList.remove('dragging');
-        // Clamp extreme flick speeds for comfortable glide
+        isPointerDown = false; activePointerId = null; stage.classList.remove('dragging');
         velX = Math.max(-42, Math.min(42, velX * 1.15));
         velY = Math.max(-42, Math.min(42, velY * 1.15));
       }
     }
-
     window.addEventListener('pointerup', releasePointer);
     window.addEventListener('pointercancel', releasePointer);
 
-    // Trackpad / Mouse Wheel 2D Pan + Ctrl-Wheel Zoom
     stage.addEventListener('wheel', (e) => {
-      if (currentLightboxIndex !== -1) return;
+      if (currentView !== 'spatial' || currentLightboxIndex !== -1) return;
       e.preventDefault();
-      targetCamX = null;
-      targetCamY = null;
-
-      if (e.ctrlKey) {
-        zoomScale = Math.max(0.68, Math.min(1.45, zoomScale - e.deltaY * 0.002));
-      } else {
-        camX -= (e.deltaX * 0.85) / zoomScale;
-        camY -= (e.deltaY * 0.85) / zoomScale;
-        velX = (-e.deltaX * 0.14) / zoomScale;
-        velY = (-e.deltaY * 0.14) / zoomScale;
-      }
-
-      if (!hasDraggedOnce) {
-        hasDraggedOnce = true;
-        document.getElementById('gestureHint').classList.add('faded');
+      targetCamX = null; targetCamY = null;
+      if (e.ctrlKey) zoomScale = Math.max(0.68, Math.min(1.45, zoomScale - e.deltaY * 0.002));
+      else {
+        camX -= (e.deltaX * 0.85) / zoomScale; camY -= (e.deltaY * 0.85) / zoomScale;
+        velX = (-e.deltaX * 0.14) / zoomScale; velY = (-e.deltaY * 0.14) / zoomScale;
       }
     }, { passive: false });
 
-    // Recenter Button
     document.getElementById('recenterBtn').addEventListener('click', () => {
-      velX = 0;
-      velY = 0;
-      targetCamX = 0;
-      targetCamY = 0;
-      zoomScale = 1;
+      velX = 0; velY = 0; targetCamX = 0; targetCamY = 0; zoomScale = 1;
     });
-
-    // =========================================================================
-    // CATEGORY FILTER PILLS
-    // =========================================================================
-    function setCategory(cat) {
-      currentCategory = cat;
-      document.querySelectorAll('.filter-pill').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.cat === cat);
-      });
-      activeMedia =
-        cat === 'all' ? [...allMedia] : allMedia.filter((m) => m.file_type === cat);
-      buildSpatialCanvas(activeMedia);
-    }
-
-    document.querySelectorAll('.filter-pill').forEach((btn) => {
-      btn.addEventListener('click', () => setCategory(btn.dataset.cat));
-    });
-    document.getElementById('resetFilterBtn').addEventListener('click', () => setCategory('all'));
-
-    // =========================================================================
-    // FULLSCREEN LIGHTBOX VIEWER (Swipe-down to close + Video with sound)
-    // =========================================================================
-    const lightbox = document.getElementById('lightbox');
-    const lightboxContentWrap = document.getElementById('lightboxContentWrap');
-    const lightboxMediaBox = document.getElementById('lightboxMediaBox');
-    const lightboxCaption = document.getElementById('lightboxCaption');
-    const lightboxDate = document.getElementById('lightboxDate');
-    const lightboxCounter = document.getElementById('lightboxCounter');
 
     function pauseAllCanvasPreviews() {
       cards.forEach((c) => {
         if (c.videoEl && c.isPlayingPreview) {
-          c.isPlayingPreview = false;
-          c.el.classList.remove('is-previewing');
-          c.videoEl.pause();
+          c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause();
         }
       });
+    }
+
+    // =========================================================================
+    // VIEW 2: SLIDESHOW / STORY MODE (A3)
+    // =========================================================================
+    const slideMediaContainer = document.getElementById('slideMediaContainer');
+    const slideProgressWrap = document.getElementById('slideProgressWrap');
+    const slideAutoPlayBtn = document.getElementById('slideAutoPlayBtn');
+
+    function renderSlideProgressBars() {
+      if (!activeMedia.length) { slideProgressWrap.innerHTML = ''; return; }
+      const maxBars = Math.min(activeMedia.length, 30);
+      slideProgressWrap.innerHTML = activeMedia.slice(0, maxBars).map((_, i) => `
+        <div class="flex-1 h-1 rounded-full bg-white/20 overflow-hidden">
+          <div class="slide-bar-fill h-full rounded-full" data-bar-idx="${i}"
+               style="width: ${i < slideIndex ? '100%' : '0%'}; background: var(--accent);"></div>
+        </div>
+      `).join('');
+    }
+
+    function updateSlideProgressLoop() {
+      if (!slideAutoPlaying || currentView !== 'slideshow') return;
+      const bar = slideProgressWrap.querySelector(`[data-bar-idx="${slideIndex}"]`);
+      const vid = slideMediaContainer.querySelector('video');
+      let pct = 0;
+      if (vid && vid.duration && Number.isFinite(vid.duration)) {
+        pct = Math.min(100, (vid.currentTime / vid.duration) * 100);
+      } else {
+        const elapsed = performance.now() - slideProgressStart;
+        pct = Math.min(100, (elapsed / (slideIntervalSec * 1000)) * 100);
+      }
+      if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+      slideProgressRaf = requestAnimationFrame(updateSlideProgressLoop);
+    }
+
+    function scheduleNextSlide() {
+      clearTimeout(slideTimerId);
+      cancelAnimationFrame(slideProgressRaf);
+      if (!slideAutoPlaying || !activeMedia.length) return;
+      slideProgressStart = performance.now();
+      const item = activeMedia[slideIndex];
+      const vid = slideMediaContainer.querySelector('video');
+      if (item?.file_type === 'video' && vid) {
+        vid.onended = () => { if (slideAutoPlaying) navigateSlide(1); };
+      } else {
+        slideTimerId = setTimeout(() => navigateSlide(1), slideIntervalSec * 1000);
+      }
+      slideProgressRaf = requestAnimationFrame(updateSlideProgressLoop);
+    }
+
+    function stopSlideAutoPlay() {
+      slideAutoPlaying = false;
+      clearTimeout(slideTimerId);
+      cancelAnimationFrame(slideProgressRaf);
+      slideAutoPlayBtn.textContent = '▶ เล่นอัตโนมัติ';
+    }
+
+    function startSlideAutoPlay() {
+      if (!activeMedia.length) return;
+      slideAutoPlaying = true;
+      slideAutoPlayBtn.textContent = '⏸ หยุดสไลด์';
+      scheduleNextSlide();
+    }
+
+    function renderCurrentSlide() {
+      slideMediaContainer.innerHTML = '';
+      if (!activeMedia.length) return;
+      slideIndex = ((slideIndex % activeMedia.length) + activeMedia.length) % activeMedia.length;
+      const item = activeMedia[slideIndex];
+      renderSlideProgressBars();
+
+      if (item.file_type === 'video') {
+        const v = document.createElement('video');
+        v.src = item.file_url;
+        if (item.poster) v.poster = item.poster;
+        v.controls = !isKioskMode;
+        v.autoplay = true;
+        v.playsInline = true;
+        v.muted = isKioskMode;
+        slideMediaContainer.appendChild(v);
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      } else {
+        const img = document.createElement('img');
+        img.src = item.file_url;
+        img.alt = item.caption || 'Memory';
+        slideMediaContainer.appendChild(img);
+      }
+
+      document.getElementById('slideCaptionText').textContent = item.caption || (item.album_tag ? `#${item.album_tag}` : 'ความทรงจำใน HoloFram');
+      const tagPart = item.album_tag ? `🏷️ ${item.album_tag} • ` : '';
+      document.getElementById('slideMetaText').textContent = `${tagPart}${formatThaiDate(item.created_at)}`;
+      document.getElementById('slideCounterBadge').textContent = `${slideIndex + 1} / ${activeMedia.length}`;
+      document.getElementById('slideLikeCount').textContent = Number(item.likes_count || 0);
+
+      if (slideAutoPlaying) scheduleNextSlide();
+    }
+
+    function navigateSlide(step) {
+      if (!activeMedia.length) return;
+      slideIndex = (slideIndex + step + activeMedia.length) % activeMedia.length;
+      renderCurrentSlide();
+    }
+
+    document.getElementById('slidePrevBtn').addEventListener('click', () => navigateSlide(-1));
+    document.getElementById('slideNextBtn').addEventListener('click', () => navigateSlide(1));
+    slideAutoPlayBtn.addEventListener('click', () => (slideAutoPlaying ? stopSlideAutoPlay() : startSlideAutoPlay()));
+    document.getElementById('slideSpeedBtn').addEventListener('click', () => {
+      const speeds = [3, 5, 8];
+      slideIntervalSec = speeds[(speeds.indexOf(slideIntervalSec) + 1) % speeds.length];
+      document.getElementById('slideSpeedBtn').textContent = `${slideIntervalSec}วิ`;
+      if (slideAutoPlaying) scheduleNextSlide();
+    });
+
+    // Swipe Left / Right inside Slideshow
+    let slideTouchX = 0;
+    document.getElementById('slideshowStage').addEventListener('pointerdown', (e) => { slideTouchX = e.clientX; });
+    document.getElementById('slideshowStage').addEventListener('pointerup', (e) => {
+      if (e.target.closest('button') || e.target.closest('video')) return;
+      const dx = e.clientX - slideTouchX;
+      if (Math.abs(dx) > 65) navigateSlide(dx < 0 ? 1 : -1);
+    });
+
+    // =========================================================================
+    // VIEW 3: GRID VIEW (A3 + Shapes!)
+    // =========================================================================
+    function renderGridStage() {
+      const container = document.getElementById('gridCardsContainer');
+      const frameClass = `frame-${settings.frame_style || 'neon'}`;
+      container.innerHTML = activeMedia
+        .map((item, idx) => {
+          const shape = resolveShapeForIndex(idx);
+          const isVid = item.file_type === 'video';
+          return `
+            <div onclick="openLightbox(${idx})"
+                 class="aspect-square cursor-pointer shape-${shape} ${frameClass} transition-transform duration-300 hover:scale-[1.03]">
+              <div class="card-media-shell">
+                ${
+                  isVid
+                    ? `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted playsinline preload="metadata"></video>
+                       <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`
+                    : `<img src="${escapeHtml(item.file_url)}" loading="lazy" alt="${escapeHtml(item.caption || 'Memory')}" />`
+                }
+                ${shape === 'polaroid' ? `<div class="polaroid-caption">${escapeHtml(item.caption || item.album_tag || 'HoloFram')}</div>` : ''}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // DIGITAL PHOTO FRAME KIOSK MODE (B7 — Fullscreen + Wake Lock)
+    // =========================================================================
+    async function enterKioskMode() {
+      isKioskMode = true;
+      switchView('slideshow');
+      document.body.classList.add('kiosk-active');
+      document.getElementById('exitKioskBtn').classList.remove('hidden');
+      startSlideAutoPlay();
+      renderCurrentSlide();
+      try {
+        if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      } catch {}
+      try {
+        if ('wakeLock' in navigator) wakeLockSentinel = await navigator.wakeLock.request('screen');
+      } catch {}
+      setTimeout(() => {
+        if (isKioskMode) document.getElementById('exitKioskBtn').style.opacity = '0.25';
+      }, 2800);
+    }
+
+    async function exitKioskMode() {
+      isKioskMode = false;
+      document.body.classList.remove('kiosk-active');
+      const btn = document.getElementById('exitKioskBtn');
+      btn.classList.add('hidden');
+      btn.style.opacity = '1';
+      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+      try { if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; } } catch {}
+      renderCurrentSlide();
+    }
+
+    document.getElementById('kioskModeBtn').addEventListener('click', enterKioskMode);
+    document.getElementById('exitKioskBtn').addEventListener('click', exitKioskMode);
+    document.getElementById('slideshowStage').addEventListener('click', () => {
+      if (isKioskMode) {
+        const btn = document.getElementById('exitKioskBtn');
+        btn.style.opacity = '1';
+        setTimeout(() => { if (isKioskMode) btn.style.opacity = '0.25'; }, 3000);
+      }
+    });
+
+    // =========================================================================
+    // HEART REACTIONS & GUESTBOOK (B5)
+    // =========================================================================
+    async function likeMediaItem(item, btnEl, countEl) {
+      if (!item) return;
+      btnEl.classList.remove('heart-pop');
+      void btnEl.offsetWidth;
+      btnEl.classList.add('heart-pop');
+
+      const likedKey = `holofram_liked_${item.id}`;
+      if (localStorage.getItem(likedKey)) return;
+      localStorage.setItem(likedKey, '1');
+
+      item.likes_count = Number(item.likes_count || 0) + 1;
+      countEl.textContent = item.likes_count;
+
+      if (isDemoAlbum) return;
+      try {
+        const res = await fetch(`${WORKER_API_URL}/api/public/media/${item.id}/like`, { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.likes_count === 'number') {
+            item.likes_count = data.likes_count;
+            countEl.textContent = item.likes_count;
+          }
+        }
+      } catch {}
+    }
+
+    document.getElementById('slideLikeBtn').addEventListener('click', () => {
+      likeMediaItem(activeMedia[slideIndex], document.getElementById('slideLikeBtn'), document.getElementById('slideLikeCount'));
+    });
+    document.getElementById('lightboxLikeBtn').addEventListener('click', () => {
+      likeMediaItem(activeMedia[currentLightboxIndex], document.getElementById('lightboxLikeBtn'), document.getElementById('lightboxLikeCount'));
+    });
+
+    function renderGuestbookDrawer() {
+      document.getElementById('hudGuestbookCount').textContent = guestbookList.length;
+      const box = document.getElementById('guestbookMessages');
+      if (!guestbookList.length) {
+        box.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อความอวยพร — เป็นคนแรกที่เขียนฝากไว้ได้เลย!</p>';
+        return;
+      }
+      box.innerHTML = guestbookList
+        .map(
+          (g) => `
+            <div class="p-3 rounded-2xl bg-white/[0.06] border border-white/10">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-cyan-200">${escapeHtml(g.author_name)}</span>
+                <span class="text-[10px] text-slate-400">${formatThaiDate(g.created_at)}</span>
+              </div>
+              <p class="text-xs text-slate-100 mt-1 leading-relaxed break-words">${escapeHtml(g.message)}</p>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    const gbDrawer = document.getElementById('guestbookDrawer');
+    document.getElementById('openGuestbookBtn').addEventListener('click', () => {
+      renderGuestbookDrawer();
+      gbDrawer.classList.remove('hidden');
+    });
+    document.getElementById('closeGuestbookBtn').addEventListener('click', () => gbDrawer.classList.add('hidden'));
+    gbDrawer.addEventListener('click', (e) => { if (e.target === gbDrawer) gbDrawer.classList.add('hidden'); });
+
+    document.getElementById('guestbookForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const author = document.getElementById('gbAuthorInput').value.trim();
+      const message = document.getElementById('gbMessageInput').value.trim();
+      if (!author || !message) return;
+
+      const btn = document.getElementById('gbSubmitBtn');
+      btn.disabled = true;
+      try {
+        if (isDemoAlbum) {
+          guestbookList.unshift({ id: `local-${Date.now()}`, author_name: author, message, created_at: new Date().toISOString() });
+        } else {
+          const res = await fetch(`${WORKER_API_URL}/api/public/guestbook`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ owner_id: activeProfile.id, author_name: author, message }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'ส่งข้อความไม่สำเร็จ');
+          guestbookList.unshift(data.entry);
+        }
+        document.getElementById('gbMessageInput').value = '';
+        renderGuestbookDrawer();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // LIGHTBOX & 100% ORIGINAL DOWNLOAD
+    // =========================================================================
+    const lightbox = document.getElementById('lightbox');
+    const lightboxContentWrap = document.getElementById('lightboxContentWrap');
+    const lightboxMediaBox = document.getElementById('lightboxMediaBox');
+
+    function getDownloadExtension(item) {
+      const src = item.storage_path || item.file_url || '';
+      const cleanPath = src.split('?')[0].split('#')[0];
+      const dot = cleanPath.lastIndexOf('.');
+      if (dot !== -1) {
+        const ext = cleanPath.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (ext.length >= 2 && ext.length <= 5) return ext;
+      }
+      return item.file_type === 'video' ? 'mp4' : 'jpg';
+    }
+
+    async function downloadOriginalMedia(item, indexNum) {
+      if (!item) return;
+      const ext = getDownloadExtension(item);
+      const filename = `HoloFram-memory-${indexNum + 1}.${ext}`;
+      try {
+        const res = await fetch(item.file_url, { mode: 'cors' });
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl; a.download = filename; a.click();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      } catch {
+        window.open(item.file_url, '_blank', 'noopener');
+      }
     }
 
     function renderLightboxItem() {
       const item = activeMedia[currentLightboxIndex];
       if (!item) return;
-
       lightboxMediaBox.innerHTML = '';
       if (item.file_type === 'video') {
-        const video = document.createElement('video');
-        video.src = item.file_url;
-        if (item.poster) video.poster = item.poster;
-        video.controls = true;
-        video.autoplay = true;
-        video.playsInline = true;
-        video.muted = false;
-        lightboxMediaBox.appendChild(video);
-        video.play().catch(() => {
-          // If browser blocks unmuted autoplay, fallback gracefully with controls ready
-          video.muted = true;
-          video.play().catch(() => {});
-        });
+        const v = document.createElement('video');
+        v.src = item.file_url;
+        if (item.poster) v.poster = item.poster;
+        v.controls = true; v.autoplay = true; v.playsInline = true; v.muted = false;
+        lightboxMediaBox.appendChild(v);
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
       } else {
         const img = document.createElement('img');
-        img.src = item.file_url;
-        img.alt = item.caption || 'Memory';
+        img.src = item.file_url; img.alt = item.caption || 'Memory';
         lightboxMediaBox.appendChild(img);
       }
-
-      lightboxCaption.textContent = item.caption || '';
-      lightboxCounter.textContent = `${currentLightboxIndex + 1} / ${activeMedia.length}`;
-      if (item.created_at) {
-        const d = new Date(item.created_at);
-        lightboxDate.textContent = Number.isNaN(d.getTime())
-          ? ''
-          : d.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
-      } else {
-        lightboxDate.textContent = '';
-      }
+      document.getElementById('lightboxCaption').textContent = item.caption || '';
+      const tagStr = item.album_tag ? `🏷️ ${item.album_tag} • ` : '';
+      document.getElementById('lightboxDate').textContent = `${tagStr}${formatThaiDate(item.created_at)}`;
+      document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${activeMedia.length}`;
+      document.getElementById('lightboxLikeCount').textContent = Number(item.likes_count || 0);
     }
 
-    function openLightbox(index) {
+    window.openLightbox = function (index) {
       if (!activeMedia.length) return;
       currentLightboxIndex = Math.max(0, Math.min(activeMedia.length - 1, index));
       pauseAllCanvasPreviews();
       renderLightboxItem();
-      lightboxContentWrap.style.transform = '';
-      lightbox.style.background = '';
       lightbox.classList.add('open');
-    }
+    };
 
     function closeLightbox() {
       const vid = lightboxMediaBox.querySelector('video');
       if (vid) vid.pause();
       lightbox.classList.remove('open');
       currentLightboxIndex = -1;
-      setTimeout(() => {
-        if (currentLightboxIndex === -1) {
-          lightboxMediaBox.innerHTML = '';
-          lightboxContentWrap.style.transform = '';
-        }
-      }, 280);
+      setTimeout(() => { if (currentLightboxIndex === -1) lightboxMediaBox.innerHTML = ''; }, 280);
     }
 
     function navigateLightbox(step) {
@@ -1063,127 +1703,84 @@
     document.getElementById('lightboxCloseBtn').addEventListener('click', closeLightbox);
     document.getElementById('lightboxPrevBtn').addEventListener('click', () => navigateLightbox(-1));
     document.getElementById('lightboxNextBtn').addEventListener('click', () => navigateLightbox(1));
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+    document.getElementById('lightboxDownloadBtn').addEventListener('click', () => downloadOriginalMedia(activeMedia[currentLightboxIndex], currentLightboxIndex));
+    document.getElementById('slideDownloadBtn').addEventListener('click', () => downloadOriginalMedia(activeMedia[slideIndex], slideIndex));
 
-    // Close on clicking dark backdrop
-    lightbox.addEventListener('click', (e) => {
-      if (e.target === lightbox) closeLightbox();
-    });
-
-    // Download current item (100% original quality directly from R2)
-    function getDownloadExtension(item) {
-      const src = item.storage_path || item.file_url || '';
-      const cleanPath = src.split('?')[0].split('#')[0];
-      const dot = cleanPath.lastIndexOf('.');
-      if (dot !== -1) {
-        const ext = cleanPath.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (ext.length >= 2 && ext.length <= 5) return ext;
-      }
-      if (item.mime_type) {
-        const sub = item.mime_type.split('/')[1]?.split(';')[0]?.toLowerCase();
-        if (sub === 'jpeg') return 'jpg';
-        if (sub === 'quicktime') return 'mov';
-        if (sub && sub.length <= 5) return sub;
-      }
-      return item.file_type === 'video' ? 'mp4' : 'jpg';
-    }
-
-    document.getElementById('lightboxDownloadBtn').addEventListener('click', async () => {
-      const item = activeMedia[currentLightboxIndex];
-      if (!item) return;
-      const ext = getDownloadExtension(item);
-      const filename = `HoloFram-memory-${currentLightboxIndex + 1}.${ext}`;
-      try {
-        const res = await fetch(item.file_url, { mode: 'cors' });
-        if (!res.ok) throw new Error('Download failed');
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-      } catch {
-        window.open(item.file_url, '_blank', 'noopener');
-      }
-    });
-
-    // Swipe-down to close & horizontal swipe to switch item inside Lightbox
-    let lbTouchStartX = 0;
-    let lbTouchStartY = 0;
-    let lbSwiping = false;
-    let lbDeltaY = 0;
-    let lbDeltaX = 0;
-
-    lightbox.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || e.target.closest('video')) return;
-      lbSwiping = true;
-      lbTouchStartX = e.clientX;
-      lbTouchStartY = e.clientY;
-      lbDeltaX = 0;
-      lbDeltaY = 0;
-      lightboxContentWrap.style.transition = 'none';
-    });
-
-    lightbox.addEventListener('pointermove', (e) => {
-      if (!lbSwiping) return;
-      lbDeltaX = e.clientX - lbTouchStartX;
-      lbDeltaY = e.clientY - lbTouchStartY;
-
-      if (Math.abs(lbDeltaY) > Math.abs(lbDeltaX) && lbDeltaY > 0) {
-        const progress = Math.min(1, lbDeltaY / 260);
-        lightboxContentWrap.style.transform = `translate3d(0, ${lbDeltaY}px, 0) scale(${1 - progress * 0.14})`;
-        lightbox.style.background = `rgba(3, 5, 11, ${(0.84 * (1 - progress * 0.65)).toFixed(2)})`;
-      }
-    });
-
-    function endLightboxSwipe() {
-      if (!lbSwiping) return;
-      lbSwiping = false;
-      lightboxContentWrap.style.transition = '';
-
-      if (lbDeltaY > 110 && Math.abs(lbDeltaY) > Math.abs(lbDeltaX)) {
-        closeLightbox();
-      } else if (Math.abs(lbDeltaX) > 75 && Math.abs(lbDeltaX) > Math.abs(lbDeltaY)) {
-        lightboxContentWrap.style.transform = '';
-        lightbox.style.background = '';
-        navigateLightbox(lbDeltaX < 0 ? 1 : -1);
-      } else {
-        lightboxContentWrap.style.transform = '';
-        lightbox.style.background = '';
-      }
-    }
-
-    lightbox.addEventListener('pointerup', endLightboxSwipe);
-    lightbox.addEventListener('pointercancel', endLightboxSwipe);
-
-    // Keyboard shortcuts for Desktop
     window.addEventListener('keydown', (e) => {
-      if (currentLightboxIndex === -1) return;
-      if (e.key === 'Escape') closeLightbox();
-      if (e.key === 'ArrowLeft') navigateLightbox(-1);
-      if (e.key === 'ArrowRight') navigateLightbox(1);
-    });
-
-    // Rebuild gently on resize
-    let resizeTimer = null;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        if (activeMedia.length) buildSpatialCanvas(activeMedia);
-      }, 220);
+      if (currentLightboxIndex !== -1) {
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft') navigateLightbox(-1);
+        if (e.key === 'ArrowRight') navigateLightbox(1);
+      } else if (currentView === 'slideshow') {
+        if (e.key === 'ArrowLeft') navigateSlide(-1);
+        if (e.key === 'ArrowRight') navigateSlide(1);
+        if (e.key === 'Escape' && isKioskMode) exitKioskMode();
+      }
     });
 
     // =========================================================================
-    // DATA LOADER (Supabase Public Query + Automatic Fallback Demo Mode)
+    // DATA LOADER (Public Query + Privacy PIN Unlock Gate + Demo Fallback)
     // =========================================================================
+    function finishGalleryInit() {
+      applyFiltersAndRender();
+      renderGuestbookDrawer();
+      switchView(settings.default_view || 'spatial');
+      if (!rafId) {
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(animateSpatial);
+      }
+      const loader = document.getElementById('loadingOverlay');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(() => loader.remove(), 400);
+      }
+    }
+
+    function showPinLockGate(profile) {
+      const loader = document.getElementById('loadingOverlay');
+      if (loader) loader.remove();
+      const modal = document.getElementById('pinLockModal');
+      document.getElementById('pinOwnerHint').textContent = `อัลบั้มของ ${profile.display_name || profile.username} • กรอกรหัส PIN 4-6 หลัก`;
+      modal.classList.remove('hidden');
+
+      const form = document.getElementById('pinUnlockForm');
+      const errEl = document.getElementById('pinErrorMsg');
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        errEl.classList.add('hidden');
+        const pin = document.getElementById('pinUnlockInput').value.trim();
+        const btn = document.getElementById('pinUnlockBtn');
+        btn.disabled = true;
+        btn.textContent = 'กำลังตรวจสอบ...';
+        try {
+          const res = await fetch(`${WORKER_API_URL}/api/public/verify-pin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: profile.username, pin }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.valid) throw new Error(data.error || 'รหัส PIN ไม่ถูกต้อง');
+          allMedia = Array.isArray(data.media) ? data.media : [];
+          guestbookList = Array.isArray(data.guestbook) ? data.guestbook : [];
+          modal.classList.add('hidden');
+          finishGalleryInit();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'ปลดล็อกอัลบั้ม';
+        }
+      };
+    }
+
     async function initGallery() {
       const params = new URLSearchParams(window.location.search);
       const usernameParam = (params.get('u') || '').trim().toLowerCase();
       const forceDemo = params.get('demo') === '1';
 
-      let loadedReal = false;
-
-      if (supabaseClient && !forceDemo && usernameParam) {
+      if (!forceDemo && usernameParam) {
         try {
           const { data: profile, error: profErr } = await supabaseClient
             .from('profiles')
@@ -1192,38 +1789,40 @@
             .maybeSingle();
 
           if (!profErr && profile) {
-            const { data: media, error: mediaErr } = await supabaseClient
-              .from('media')
-              .select('*')
-              .eq('user_id', profile.id)
-              .order('created_at', { ascending: false });
-
-            if (!mediaErr) {
-              applyProfileUI(profile, false);
-              allMedia = media || [];
-              loadedReal = true;
+            applyProfileAndTheme(profile, false);
+            if (settings.pin_enabled) {
+              showPinLockGate(profile);
+              return;
             }
+            const [mediaRes, gbRes] = await Promise.all([
+              supabaseClient
+                .from('media')
+                .select('*')
+                .eq('user_id', profile.id)
+                .order('is_pinned', { ascending: false })
+                .order('sort_order', { ascending: true })
+                .order('created_at', { ascending: false }),
+              supabaseClient
+                .from('guestbook')
+                .select('*')
+                .eq('owner_id', profile.id)
+                .order('created_at', { ascending: false }),
+            ]);
+            allMedia = mediaRes.data || [];
+            guestbookList = gbRes.data || [];
+            finishGalleryInit();
+            return;
           }
         } catch (err) {
-          console.warn('Supabase gallery load warning, falling back to demo mode:', err);
+          console.warn('Gallery load warning, falling back to demo:', err);
         }
       }
 
-      if (!loadedReal) {
-        applyProfileUI(DEMO_PROFILE, true);
-        allMedia = [...DEMO_MEDIA];
-      }
-
-      setCategory('all');
-      if (!rafId) {
-        lastFrameTime = performance.now();
-        rafId = requestAnimationFrame(animateSpatial);
-      }
-
-      // Fade out loading screen
-      const loader = document.getElementById('loadingOverlay');
-      loader.style.opacity = '0';
-      setTimeout(() => loader.remove(), 420);
+      // Demo Fallback
+      applyProfileAndTheme(DEMO_PROFILE, true);
+      allMedia = [...DEMO_MEDIA];
+      guestbookList = [...DEMO_GUESTBOOK];
+      finishGalleryInit();
     }
 
     initGallery();

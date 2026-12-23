@@ -1,9 +1,9 @@
 /**
- * HoloFram Media & Profile API — Cloudflare Worker
+ * HoloFram Studio & Media API — Cloudflare Worker
  *
- * - Authenticates every write request against DarkChat Supabase Auth JWT
- * - Streams 100% original-quality images & videos directly into bound R2 bucket (zero compression/re-encoding)
- * - Syncs profiles & media metadata with HoloFram Supabase via secret-protected RPCs
+ * - Authenticates owner writes against DarkChat Supabase Auth JWT
+ * - Streams 100% original-quality images, videos, custom backgrounds & audio directly into bound R2 bucket
+ * - Supports Gallery Studio settings, Privacy PIN, Collections/Tags, Pin/Reorder, Reactions & Guestbook
  */
 
 const ALLOWED_ORIGINS = new Set([
@@ -15,7 +15,7 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:8080',
 ]);
 
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB (Cloudflare Workers Free/Pro request body cap)
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB (Cloudflare Workers request body cap)
 
 const MIME_TO_EXT = {
   'image/jpeg': 'jpg',
@@ -35,6 +35,16 @@ const MIME_TO_EXT = {
   'video/ogg': 'ogv',
   'video/3gpp': '3gp',
   'video/x-matroska': 'mkv',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/aac': 'aac',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'weba',
+  'audio/flac': 'flac',
 };
 
 function getCorsHeaders(request, env) {
@@ -47,7 +57,7 @@ function getCorsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': isAllowed ? origin : 'https://bossrachun9696-stack.github.io',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-File-Name, X-Caption',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-File-Name, X-Caption, X-Album-Tag',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -72,7 +82,7 @@ function safeDecodeHeader(value, fallback = '') {
   }
 }
 
-function pickExtension(fileName, contentType, fileType) {
+function pickExtension(fileName, contentType, fallbackExt = 'bin') {
   const cleanType = (contentType || '').split(';')[0].trim().toLowerCase();
   if (MIME_TO_EXT[cleanType]) return MIME_TO_EXT[cleanType];
 
@@ -81,11 +91,63 @@ function pickExtension(fileName, contentType, fileType) {
     const ext = fileName.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
     if (ext.length >= 2 && ext.length <= 5) return ext;
   }
-  return fileType === 'video' ? 'mp4' : 'jpg';
+  return fallbackExt;
 }
 
 function isValidUuid(str) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str || '');
+}
+
+function sanitizeGallerySettings(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const out = {};
+
+  const validBgModes = new Set(['space', 'pure_black', 'light', 'custom_image', 'custom_video']);
+  if (typeof input.bg_mode === 'string' && validBgModes.has(input.bg_mode)) {
+    out.bg_mode = input.bg_mode;
+  }
+  if (typeof input.bg_dim === 'number' && Number.isFinite(input.bg_dim)) {
+    out.bg_dim = Math.max(0, Math.min(90, Math.round(input.bg_dim)));
+  }
+  if (typeof input.bg_blur === 'number' && Number.isFinite(input.bg_blur)) {
+    out.bg_blur = Math.max(0, Math.min(30, Math.round(input.bg_blur)));
+  }
+
+  const validShapes = new Set(['rounded', 'circle', 'hexagon', 'heart', 'diamond', 'polaroid', 'mixed']);
+  if (typeof input.card_shape === 'string' && validShapes.has(input.card_shape)) {
+    out.card_shape = input.card_shape;
+  }
+
+  const validFrames = new Set(['neon', 'glass', 'frameless']);
+  if (typeof input.frame_style === 'string' && validFrames.has(input.frame_style)) {
+    out.frame_style = input.frame_style;
+  }
+
+  const validViews = new Set(['spatial', 'slideshow', 'grid']);
+  if (typeof input.default_view === 'string' && validViews.has(input.default_view)) {
+    out.default_view = input.default_view;
+  }
+
+  if (typeof input.slideshow_interval === 'number' && Number.isFinite(input.slideshow_interval)) {
+    out.slideshow_interval = Math.max(2, Math.min(20, Math.round(input.slideshow_interval)));
+  }
+
+  const validQrTemplates = new Set(['white', 'oled_dark', 'polaroid', 'cyber_neon']);
+  if (typeof input.qr_template === 'string' && validQrTemplates.has(input.qr_template)) {
+    out.qr_template = input.qr_template;
+  }
+
+  if (typeof input.guestbook_enabled === 'boolean') {
+    out.guestbook_enabled = input.guestbook_enabled;
+  }
+  if (typeof input.reactions_enabled === 'boolean') {
+    out.reactions_enabled = input.reactions_enabled;
+  }
+  if (typeof input.music_title === 'string') {
+    out.music_title = input.music_title.trim().slice(0, 80);
+  }
+
+  return Object.keys(out).length ? out : null;
 }
 
 async function verifyDarkChatUser(request, env) {
@@ -208,7 +270,6 @@ async function streamUploadToR2(request, env, storageKey, contentType, originalF
     return obj?.size ?? declaredBytes;
   }
 
-  // Fallback when Content-Length header is omitted
   const buf = await request.arrayBuffer();
   if (!buf.byteLength) {
     throw Object.assign(new Error('Empty file payload'), { status: 400 });
@@ -232,21 +293,86 @@ export default {
     const pathname = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
-      // Health check (public)
+      // =======================================================================
+      // PUBLIC ENDPOINTS (No DarkChat JWT required)
+      // =======================================================================
       if (request.method === 'GET' && pathname === '/health') {
-        return jsonResponse({ ok: true, service: 'holofram-api', storage: 'r2-original-100' }, 200, corsHeaders);
+        return jsonResponse(
+          { ok: true, service: 'holofram-api', version: '2.0', storage: 'r2-original-100' },
+          200,
+          corsHeaders
+        );
       }
 
-      // All /api/* endpoints require a valid DarkChat Auth JWT
+      // POST /api/public/verify-pin — Verify 4-6 digit PIN and unlock media + guestbook
+      if (request.method === 'POST' && pathname === '/api/public/verify-pin') {
+        const body = await request.json().catch(() => ({}));
+        const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+        const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
+        if (!username || !/^[0-9]{4,6}$/.test(pin)) {
+          return jsonResponse({ valid: false, error: 'กรุณากรอกรหัส PIN 4-6 หลัก' }, 400, corsHeaders);
+        }
+        const result = await callHoloFramRpc(env, 'worker_verify_album_pin', {
+          p_username: username,
+          p_pin: pin,
+        });
+        if (!result?.valid) {
+          return jsonResponse({ valid: false, error: result?.error || 'รหัส PIN ไม่ถูกต้อง' }, 403, corsHeaders);
+        }
+        return jsonResponse(result, 200, corsHeaders);
+      }
+
+      // POST /api/public/media/:id/like — Heart reaction on media
+      const publicLikeMatch = pathname.match(/^\/api\/public\/media\/([0-9a-f-]{36})\/like$/i);
+      if (publicLikeMatch && request.method === 'POST') {
+        const mediaId = publicLikeMatch[1];
+        const likesCount = await callHoloFramRpc(env, 'worker_like_media', {
+          p_media_id: mediaId,
+        });
+        return jsonResponse({ id: mediaId, likes_count: likesCount }, 200, corsHeaders);
+      }
+
+      // POST /api/public/guestbook — Add guestbook message
+      if (request.method === 'POST' && pathname === '/api/public/guestbook') {
+        const body = await request.json().catch(() => ({}));
+        const ownerId = typeof body.owner_id === 'string' ? body.owner_id.trim() : '';
+        const authorName = typeof body.author_name === 'string' ? body.author_name.trim() : '';
+        const message = typeof body.message === 'string' ? body.message.trim() : '';
+        if (!isValidUuid(ownerId)) {
+          return jsonResponse({ error: 'Invalid album owner' }, 400, corsHeaders);
+        }
+        if (authorName.length < 1 || authorName.length > 60) {
+          return jsonResponse({ error: 'กรุณาใส่ชื่อของคุณ (1-60 ตัวอักษร)' }, 400, corsHeaders);
+        }
+        if (message.length < 1 || message.length > 300) {
+          return jsonResponse({ error: 'กรุณาใส่ข้อความอวยพร (1-300 ตัวอักษร)' }, 400, corsHeaders);
+        }
+        const entry = await callHoloFramRpc(env, 'worker_add_guestbook', {
+          p_owner_id: ownerId,
+          p_author_name: authorName,
+          p_message: message,
+        });
+        return jsonResponse({ entry }, 201, corsHeaders);
+      }
+
+      // =======================================================================
+      // AUTHENTICATED OWNER ENDPOINTS (DarkChat Auth JWT required)
+      // =======================================================================
       const auth = await verifyDarkChatUser(request, env);
       if (auth.error) {
         return jsonResponse({ error: auth.error }, auth.status, corsHeaders);
       }
       const { user, token } = auth;
 
-      // -----------------------------------------------------------------------
+      // GET /api/owner/data — Fetch owner's media + guestbook (works even when PIN is enabled)
+      if (request.method === 'GET' && pathname === '/api/owner/data') {
+        const data = await callHoloFramRpc(env, 'worker_list_owner_data', {
+          p_user_id: user.id,
+        });
+        return jsonResponse(data || { media: [], guestbook: [] }, 200, corsHeaders);
+      }
+
       // POST /api/profile/ensure — Ensure user has a HoloFram profile
-      // -----------------------------------------------------------------------
       if (request.method === 'POST' && pathname === '/api/profile/ensure') {
         let body = {};
         try {
@@ -255,7 +381,6 @@ export default {
           body = {};
         }
 
-        // Pull DarkChat profile defaults if user is logging into HoloFram for the first time
         const existing = await fetchHoloFramProfile(env, user.id);
         if (existing) {
           return jsonResponse({ profile: existing }, 200, corsHeaders);
@@ -289,9 +414,7 @@ export default {
         return jsonResponse({ profile }, 200, corsHeaders);
       }
 
-      // -----------------------------------------------------------------------
-      // PATCH /api/profile — Update HoloFram profile settings
-      // -----------------------------------------------------------------------
+      // PATCH /api/profile — Update profile + gallery_settings
       if (request.method === 'PATCH' && pathname === '/api/profile') {
         const body = await request.json();
         const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : null;
@@ -308,6 +431,8 @@ export default {
           return jsonResponse({ error: 'รูปแบบสี Hex ไม่ถูกต้อง' }, 400, corsHeaders);
         }
 
+        const gallerySettings = sanitizeGallerySettings(body.gallery_settings);
+
         try {
           const profile = await callHoloFramRpc(env, 'worker_update_profile', {
             p_user_id: user.id,
@@ -316,6 +441,7 @@ export default {
             p_bio: typeof body.bio === 'string' ? body.bio.trim().slice(0, 200) : null,
             p_accent_color: accentColor,
             p_qr_caption: typeof body.qr_caption === 'string' ? body.qr_caption.trim().slice(0, 120) : null,
+            p_gallery_settings: gallerySettings,
           });
           return jsonResponse({ profile }, 200, corsHeaders);
         } catch (err) {
@@ -326,9 +452,23 @@ export default {
         }
       }
 
-      // -----------------------------------------------------------------------
+      // POST /api/profile/pin — Enable, update, or disable album Privacy PIN
+      if (request.method === 'POST' && pathname === '/api/profile/pin') {
+        const body = await request.json().catch(() => ({}));
+        const enabled = Boolean(body.enabled);
+        const pin = typeof body.pin === 'string' ? body.pin.trim() : null;
+        if (enabled && pin && !/^[0-9]{4,6}$/.test(pin)) {
+          return jsonResponse({ error: 'รหัส PIN ต้องเป็นตัวเลข 4-6 หลักเท่านั้น' }, 400, corsHeaders);
+        }
+        const profile = await callHoloFramRpc(env, 'worker_set_album_pin', {
+          p_user_id: user.id,
+          p_enabled: enabled,
+          p_pin: pin || null,
+        });
+        return jsonResponse({ profile }, 200, corsHeaders);
+      }
+
       // POST /api/profile/avatar — Stream 100% original avatar image to R2
-      // -----------------------------------------------------------------------
       if (request.method === 'POST' && pathname === '/api/profile/avatar') {
         const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
         if (!contentType.startsWith('image/')) {
@@ -336,7 +476,7 @@ export default {
         }
 
         const fileName = safeDecodeHeader(request.headers.get('X-File-Name'), 'avatar.jpg');
-        const ext = pickExtension(fileName, contentType, 'image');
+        const ext = pickExtension(fileName, contentType, 'jpg');
         const storagePath = `${user.id}/avatar/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
 
         const currentProfile = await fetchHoloFramProfile(env, user.id);
@@ -354,13 +494,8 @@ export default {
             p_avatar_storage_path: storagePath,
           });
 
-          // Clean up previous R2 avatar in background without blocking response
           if (oldAvatarPath && oldAvatarPath.startsWith(`${user.id}/avatar/`) && oldAvatarPath !== storagePath) {
-            ctx.waitUntil(
-              env.R2_BUCKET.delete(oldAvatarPath).catch((e) =>
-                console.error(JSON.stringify({ event: 'old_avatar_cleanup_failed', key: oldAvatarPath, error: e.message }))
-              )
-            );
+            ctx.waitUntil(env.R2_BUCKET.delete(oldAvatarPath).catch(() => {}));
           }
 
           return jsonResponse({ profile, file_url: publicUrl, storage_path: storagePath }, 200, corsHeaders);
@@ -370,9 +505,99 @@ export default {
         }
       }
 
-      // -----------------------------------------------------------------------
+      // POST/DELETE /api/profile/asset/:kind — Custom Background (image/video), Music (audio), or QR Cover (image)
+      const assetMatch = pathname.match(/^\/api\/profile\/asset\/(bg|music|qr_cover)$/);
+      if (assetMatch && request.method === 'POST') {
+        const kind = assetMatch[1];
+        const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+        const fileName = safeDecodeHeader(request.headers.get('X-File-Name'), kind);
+
+        if (kind === 'bg' && !contentType.startsWith('image/') && !contentType.startsWith('video/')) {
+          return jsonResponse({ error: 'พื้นหลังรองรับเฉพาะไฟล์รูปภาพหรือวิดีโอเท่านั้น' }, 400, corsHeaders);
+        }
+        if (kind === 'music' && !contentType.startsWith('audio/')) {
+          return jsonResponse({ error: 'เพลงประกอบรองรับเฉพาะไฟล์เสียง (MP3, M4A, WAV, OGG) เท่านั้น' }, 400, corsHeaders);
+        }
+        if (kind === 'qr_cover' && !contentType.startsWith('image/')) {
+          return jsonResponse({ error: 'ภาพปกการ์ด QR รองรับเฉพาะไฟล์รูปภาพเท่านั้น' }, 400, corsHeaders);
+        }
+
+        const fallbackExt = kind === 'music' ? 'mp3' : contentType.startsWith('video/') ? 'mp4' : 'jpg';
+        const ext = pickExtension(fileName, contentType, fallbackExt);
+        const storagePath = `${user.id}/assets/${kind}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+
+        const currentProfile = await fetchHoloFramProfile(env, user.id);
+        const curSettings = currentProfile?.gallery_settings || {};
+        const oldPathKey = kind === 'bg' ? 'bg_storage_path' : kind === 'music' ? 'music_storage_path' : 'qr_cover_storage_path';
+        const oldAssetPath = curSettings[oldPathKey] || null;
+
+        await streamUploadToR2(request, env, storagePath, contentType, fileName);
+
+        const baseUrl = env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '');
+        const publicUrl = `${baseUrl}/${storagePath}`;
+
+        const settingsPatch =
+          kind === 'bg'
+            ? {
+                bg_mode: contentType.startsWith('video/') ? 'custom_video' : 'custom_image',
+                bg_url: publicUrl,
+                bg_storage_path: storagePath,
+              }
+            : kind === 'music'
+              ? {
+                  music_url: publicUrl,
+                  music_storage_path: storagePath,
+                  music_title: fileName.replace(/\.[^/.]+$/, '').slice(0, 80),
+                }
+              : {
+                  qr_cover_url: publicUrl,
+                  qr_cover_storage_path: storagePath,
+                };
+
+        try {
+          const profile = await callHoloFramRpc(env, 'worker_update_profile', {
+            p_user_id: user.id,
+            p_gallery_settings: settingsPatch,
+          });
+
+          if (oldAssetPath && oldAssetPath.startsWith(`${user.id}/assets/`) && oldAssetPath !== storagePath) {
+            ctx.waitUntil(env.R2_BUCKET.delete(oldAssetPath).catch(() => {}));
+          }
+
+          return jsonResponse({ profile, file_url: publicUrl, storage_path: storagePath }, 200, corsHeaders);
+        } catch (dbErr) {
+          ctx.waitUntil(env.R2_BUCKET.delete(storagePath).catch(() => {}));
+          throw dbErr;
+        }
+      }
+
+      if (assetMatch && request.method === 'DELETE') {
+        const kind = assetMatch[1];
+        const currentProfile = await fetchHoloFramProfile(env, user.id);
+        const curSettings = currentProfile?.gallery_settings || {};
+        const oldPathKey = kind === 'bg' ? 'bg_storage_path' : kind === 'music' ? 'music_storage_path' : 'qr_cover_storage_path';
+        const oldAssetPath = curSettings[oldPathKey] || null;
+
+        const settingsPatch =
+          kind === 'bg'
+            ? { bg_mode: 'pure_black', bg_url: '', bg_storage_path: '' }
+            : kind === 'music'
+              ? { music_url: '', music_storage_path: '', music_title: '' }
+              : { qr_cover_url: '', qr_cover_storage_path: '' };
+
+        const profile = await callHoloFramRpc(env, 'worker_update_profile', {
+          p_user_id: user.id,
+          p_gallery_settings: settingsPatch,
+        });
+
+        if (oldAssetPath && oldAssetPath.startsWith(`${user.id}/assets/`)) {
+          ctx.waitUntil(env.R2_BUCKET.delete(oldAssetPath).catch(() => {}));
+        }
+
+        return jsonResponse({ profile }, 200, corsHeaders);
+      }
+
       // POST /api/media/upload — Stream 100% original image/video to R2 + DB
-      // -----------------------------------------------------------------------
       if (request.method === 'POST' && pathname === '/api/media/upload') {
         const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
         const isImage = contentType.startsWith('image/');
@@ -384,7 +609,8 @@ export default {
         const fileType = isVideo ? 'video' : 'image';
         const fileName = safeDecodeHeader(request.headers.get('X-File-Name'), `memory.${fileType === 'video' ? 'mp4' : 'jpg'}`);
         const caption = safeDecodeHeader(request.headers.get('X-Caption'), '').trim().slice(0, 300);
-        const ext = pickExtension(fileName, contentType, fileType);
+        const albumTag = safeDecodeHeader(request.headers.get('X-Album-Tag'), '').trim().slice(0, 40);
+        const ext = pickExtension(fileName, contentType, fileType === 'video' ? 'mp4' : 'jpg');
         const storagePath = `${user.id}/${fileType}s/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
 
         const uploadedBytes = await streamUploadToR2(request, env, storagePath, contentType, fileName);
@@ -401,6 +627,7 @@ export default {
             p_caption: caption,
             p_mime_type: contentType,
             p_file_size: uploadedBytes,
+            p_album_tag: albumTag,
           });
 
           return jsonResponse({ media }, 201, corsHeaders);
@@ -410,27 +637,39 @@ export default {
         }
       }
 
-      // -----------------------------------------------------------------------
-      // PATCH /api/media/:id — Update caption
-      // -----------------------------------------------------------------------
+      // POST /api/media/reorder — Save custom sort order
+      if (request.method === 'POST' && pathname === '/api/media/reorder') {
+        const body = await request.json().catch(() => ({}));
+        const ids = Array.isArray(body.ordered_ids) ? body.ordered_ids.filter(isValidUuid) : [];
+        if (!ids.length) {
+          return jsonResponse({ error: 'Invalid ordered_ids array' }, 400, corsHeaders);
+        }
+        const updated = await callHoloFramRpc(env, 'worker_reorder_media', {
+          p_user_id: user.id,
+          p_ordered_ids: ids,
+        });
+        return jsonResponse({ updated }, 200, corsHeaders);
+      }
+
+      // PATCH /api/media/:id — Update caption, album_tag, is_pinned, sort_order
       const mediaMatch = pathname.match(/^\/api\/media\/([0-9a-f-]{36})$/i);
       if (mediaMatch && request.method === 'PATCH') {
         const mediaId = mediaMatch[1];
         const body = await request.json();
-        const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 300) : '';
 
-        const media = await callHoloFramRpc(env, 'worker_update_media_caption', {
+        const media = await callHoloFramRpc(env, 'worker_update_media_meta', {
           p_user_id: user.id,
           p_media_id: mediaId,
-          p_caption: caption,
+          p_caption: typeof body.caption === 'string' ? body.caption.trim().slice(0, 300) : null,
+          p_album_tag: typeof body.album_tag === 'string' ? body.album_tag.trim().slice(0, 40) : null,
+          p_is_pinned: typeof body.is_pinned === 'boolean' ? body.is_pinned : null,
+          p_sort_order: typeof body.sort_order === 'number' && Number.isFinite(body.sort_order) ? Math.round(body.sort_order) : null,
         });
 
         return jsonResponse({ media }, 200, corsHeaders);
       }
 
-      // -----------------------------------------------------------------------
       // DELETE /api/media/:id — Verify ownership in DB, delete DB row + R2 file
-      // -----------------------------------------------------------------------
       if (mediaMatch && request.method === 'DELETE') {
         const mediaId = mediaMatch[1];
 
@@ -444,6 +683,17 @@ export default {
         }
 
         return jsonResponse({ deleted: true, id: mediaId, storage_path: deleted?.storage_path || null }, 200, corsHeaders);
+      }
+
+      // DELETE /api/guestbook/:id — Owner deletes a guestbook message
+      const gbMatch = pathname.match(/^\/api\/guestbook\/([0-9a-f-]{36})$/i);
+      if (gbMatch && request.method === 'DELETE') {
+        const entryId = gbMatch[1];
+        await callHoloFramRpc(env, 'worker_delete_guestbook', {
+          p_owner_id: user.id,
+          p_entry_id: entryId,
+        });
+        return jsonResponse({ deleted: true, id: entryId }, 200, corsHeaders);
       }
 
       return jsonResponse({ error: 'Not Found' }, 404, corsHeaders);
