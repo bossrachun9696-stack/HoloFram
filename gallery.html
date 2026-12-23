@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HoloFram — 3D Spatial Memory Gallery</title>
+  <meta name="description" content="แกลเลอรีความทรงจำ 3 มิติอิสระ ลากปัดดูรูปภาพและวิดีโอได้ 4 ทิศทาง" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Plus Jakarta Sans', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Prompt', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --accent: #22d3ee;
+      --accent-rgb: 34, 211, 238;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #04060c;
+      color: #f8fafc;
+      font-family: 'Prompt', 'Plus Jakarta Sans', sans-serif;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    /* Deep Space Atmospheric Background */
+    .space-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(65% 55% at 50% 48%, rgba(var(--accent-rgb), 0.13) 0%, rgba(15, 23, 42, 0.35) 48%, #03050a 100%),
+        radial-gradient(45% 45% at 15% 15%, rgba(99, 102, 241, 0.14), transparent 70%),
+        radial-gradient(40% 40% at 85% 85%, rgba(var(--accent-rgb), 0.10), transparent 70%);
+    }
+
+    /* Subtle starfield / bokeh particles */
+    .star-dots {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.35;
+      background-image:
+        radial-gradient(1px 1px at 18% 24%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1.5px 1.5px at 78% 18%, rgba(var(--accent-rgb), 0.7), transparent),
+        radial-gradient(1px 1px at 42% 72%, rgba(255,255,255,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 88% 64%, rgba(167, 139, 250, 0.6), transparent),
+        radial-gradient(1px 1px at 26% 84%, rgba(var(--accent-rgb), 0.55), transparent);
+      background-size: 420px 420px;
+    }
+
+    /* Edge Vignette for Depth Focus */
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(3, 5, 11, 0.72) 100%);
+    }
+
+    /* Fixed Floating Glass Hero Top Bar */
+    .hero-glass {
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.68) 0%, rgba(7, 10, 20, 0.78) 100%);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 14px 40px -10px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(var(--accent-rgb), 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .avatar-neon {
+      box-shadow:
+        0 0 0 2px var(--accent),
+        0 0 18px rgba(var(--accent-rgb), 0.65);
+    }
+
+    .filter-pill {
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      color: rgba(226, 232, 240, 0.72);
+    }
+
+    .filter-pill.active {
+      background: rgba(var(--accent-rgb), 0.22);
+      color: #ffffff;
+      border-color: rgba(var(--accent-rgb), 0.55);
+      box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.32);
+    }
+
+    /* Spatial Canvas Viewport */
+    #spatialStage {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #spatialStage.dragging {
+      cursor: grabbing;
+    }
+
+    /* Individual 3D Spatial Memory Card */
+    .spatial-card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      will-change: transform, opacity;
+      transform-origin: center center;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0b1120;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.8);
+      cursor: pointer;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .spatial-card.layer-focal {
+      border-color: rgba(var(--accent-rgb), 0.36);
+      box-shadow:
+        0 28px 65px -12px rgba(0, 0, 0, 0.88),
+        0 0 32px -10px rgba(var(--accent-rgb), 0.38);
+    }
+
+    .spatial-card.layer-mid {
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.75);
+    }
+
+    .spatial-card.layer-deep {
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.65);
+    }
+
+    .spatial-card img,
+    .spatial-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Subtle glass shine on card edge */
+    .spatial-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, transparent 32%, transparent 72%, rgba(0, 0, 0, 0.28) 100%);
+    }
+
+    /* Video Glass Play Badge */
+    .video-play-orb {
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--accent-rgb), 0.28);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .spatial-card.is-previewing .video-play-orb {
+      opacity: 0.45;
+      transform: scale(0.82);
+    }
+
+    /* Lightbox Viewer */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(3, 5, 11, 0.84);
+      backdrop-filter: blur(28px) saturate(140%);
+      -webkit-backdrop-filter: blur(28px) saturate(140%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: none;
+    }
+
+    #lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #lightboxContentWrap {
+      transform: scale(0.88) translateY(14px);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #lightbox.open #lightboxContentWrap {
+      transform: scale(1) translateY(0);
+    }
+
+    #lightboxMediaBox img,
+    #lightboxMediaBox video {
+      max-width: min(92vw, 960px);
+      max-height: 74dvh;
+      border-radius: 22px;
+      object-fit: contain;
+      box-shadow:
+        0 30px 90px -15px rgba(0, 0, 0, 0.92),
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        0 0 50px -18px rgba(var(--accent-rgb), 0.42);
+    }
+
+    /* Bottom Floating Hint & Controls */
+    .hint-pill {
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .hint-pill.faded {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.75); }
+    }
+
+    .live-dot {
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- Deep Space Backdrop -->
+  <div class="space-backdrop"></div>
+  <div class="star-dots"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- FIXED HERO TOP BAR (Glassmorphism) -->
+  <header class="fixed top-0 inset-x-0 z-30 px-3 pt-3 sm:pt-4 pointer-events-none"
+          style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+    <div class="max-w-xl mx-auto hero-glass rounded-[26px] px-3.5 py-2.5 pointer-events-auto">
+      <div class="flex items-center justify-between gap-2.5">
+        <!-- Owner Identity -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img id="ownerAvatar"
+               src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80"
+               alt="Avatar"
+               class="w-10 h-10 rounded-full object-cover avatar-neon shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 id="ownerName" class="text-sm sm:text-base font-bold text-white truncate leading-tight">บอส</h1>
+              <span id="demoPill" class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-400/35 shrink-0">
+                DEMO
+              </span>
+            </div>
+            <p id="ownerBio" class="text-[11px] text-slate-300/80 truncate">3D Spatial Memory Gallery</p>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <nav class="flex items-center gap-1 p-1 rounded-full bg-black/40 border border-white/10 shrink-0" aria-label="กรองสื่อ">
+          <button type="button" data-cat="all"
+                  class="filter-pill active px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
+            ทั้งหมด
+          </button>
+          <button type="button" data-cat="image"
+                  class="filter-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
+            รูปภาพ
+          </button>
+          <button type="button" data-cat="video"
+                  class="filter-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">
+            วิดีโอ
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- INFINITE 3D SPATIAL CANVAS -->
+  <main id="spatialStage" aria-label="แกลเลอรี 3 มิติอิสระ">
+    <!-- Cards are dynamically injected and positioned via GPU translate3d() -->
+  </main>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#04060c]/85 backdrop-blur-xl transition-opacity duration-400">
+    <div class="w-12 h-12 rounded-full border-2 border-white/15 border-t-cyan-400 animate-spin mb-3"></div>
+    <p class="text-xs text-slate-300 font-medium">กำลังจัดเรียงความทรงจำในอวกาศ 3 มิติ...</p>
+  </div>
+
+  <!-- Empty State (if filtered category has 0 items) -->
+  <div id="emptyGalleryState" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
+    <div class="hero-glass rounded-3xl p-6 max-w-xs pointer-events-auto">
+      <p class="text-sm font-semibold text-white mb-1">ยังไม่มีรายการในหมวดหมู่นี้</p>
+      <p class="text-xs text-slate-400 mb-4">ลองเลือกดูหมวด "ทั้งหมด" เพื่อชมความทรงจำทั้งหมดในอัลบั้ม</p>
+      <button id="resetFilterBtn" type="button"
+              class="px-4 py-2 rounded-full text-xs font-semibold text-slate-950 cursor-pointer"
+              style="background: var(--accent);">
+        แสดงทั้งหมด
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Floating HUD (Gesture Hint + Recenter Button + Owner Login Shortcut) -->
+  <div class="fixed bottom-4 inset-x-0 z-30 px-4 flex items-end justify-between gap-2 pointer-events-none"
+       style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
+    <!-- Owner Admin Shortcut -->
+    <a href="index.html"
+       class="hero-glass pointer-events-auto h-10 px-3.5 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition"
+       title="สำหรับเจ้าของอัลบั้ม">
+      <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h6v6h-6v-6z" />
+      </svg>
+      <span class="hidden sm:inline">สร้างกรอบของคุณ</span>
+    </a>
+
+    <!-- Gesture Hint Pill -->
+    <div id="gestureHint" class="hint-pill hero-glass px-4 py-2 rounded-full text-[11px] text-slate-200 flex items-center gap-2 text-center">
+      <span class="w-2 h-2 rounded-full live-dot shrink-0" style="background: var(--accent);"></span>
+      <span>ลากปัดอิสระ 4 ทิศทาง • แตะเพื่อดูเต็มจอ</span>
+    </div>
+
+    <!-- Recenter Spatial Canvas -->
+    <button id="recenterBtn" type="button"
+            class="hero-glass pointer-events-auto w-10 h-10 rounded-full flex items-center justify-center text-slate-200 hover:text-white active:scale-95 transition cursor-pointer"
+            title="กลับจุดศูนย์กลาง">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0a6.364 6.364 0 11-12.728 0 6.364 6.364 0 0112.728 0z" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX VIEWER (Swipe-down to close + Video Audio Controls + Download) -->
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="ดูสื่อเต็มจอ">
+    <!-- Top Controls Bar -->
+    <div class="fixed top-0 inset-x-0 z-20 px-4 pt-4 pb-3 flex items-center justify-between gap-3"
+         style="padding-top: max(1rem, env(safe-area-inset-top));">
+      <div class="flex items-center gap-2">
+        <span id="lightboxCounter" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-slate-200">1 / 1</span>
+        <span class="hidden sm:inline text-[11px] text-slate-400">ปัดลงเพื่อปิด</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="lightboxDownloadBtn" type="button"
+                class="hero-glass px-3.5 py-2 rounded-full text-xs font-medium text-white hover:bg-white/15 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4" style="color: var(--accent);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span>ดาวน์โหลด</span>
+        </button>
+        <button id="lightboxCloseBtn" type="button"
+                class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
+                aria-label="ปิด">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Prev / Next Navigation Buttons -->
+    <button id="lightboxPrevBtn" type="button"
+            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer"
+            aria-label="ก่อนหน้า">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+      </svg>
+    </button>
+    <button id="lightboxNextBtn" type="button"
+            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer"
+            aria-label="ถัดไป">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+      </svg>
+    </button>
+
+    <!-- Swipeable Content Area -->
+    <div id="lightboxContentWrap" class="flex flex-col items-center justify-center px-4 w-full">
+      <div id="lightboxMediaBox" class="flex items-center justify-center"></div>
+      <div id="lightboxCaptionBar" class="mt-4 max-w-lg text-center px-4">
+        <p id="lightboxCaption" class="text-sm sm:text-base text-white font-medium leading-relaxed"></p>
+        <p id="lightboxDate" class="text-[11px] text-slate-400 mt-1"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // [ตั้งค่า SUPABASE] นำ Project URL และ Anon Key จาก Supabase Dashboard มาวางที่นี่
+    // หากยังไม่ใส่ ระบบจะเปิด "โหมดข้อมูลจำลองของ บอส (Fallback Demo Mode)" ให้ทดลองปัดเล่น 3D ได้ทันที
+    // =========================================================================
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+    const isSupabaseConfigured =
+      SUPABASE_URL &&
+      SUPABASE_ANON_KEY &&
+      !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+
+    const supabaseClient = isSupabaseConfigured
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // =========================================================================
+    // FALLBACK DEMO DATA (ของ "บอส" — รูปภาพหลากหลายสัดส่วน + วิดีโอตัวอย่าง)
+    // =========================================================================
+    const DEMO_PROFILE = {
+      username: 'boss',
+      display_name: 'บอส',
+      bio: 'Infinite 3D Memory Album • ความทรงจำสุดพิเศษของบอส',
+      avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=85',
+      accent_color: '#22d3ee',
+    };
+
+    const DEMO_MEDIA = [
+      { id: 'd1', file_type: 'image', aspect: 'portrait', caption: 'แสงไฟนีออนกลางโตเกียวยามค่ำคืน', created_at: '2026-12-18T19:30:00Z', file_url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd2', file_type: 'image', aspect: 'landscape', caption: 'หมอกยามเช้าเหนือทะเลสาบและขุนเขา', created_at: '2026-12-16T06:45:00Z', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd3', file_type: 'video', aspect: 'landscape', duration: '0:05', caption: 'วิดีโอโมเมนต์ธรรมชาติ — แตะเพื่อดูเต็มจอพร้อมเสียง', created_at: '2026-12-15T14:20:00Z', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', poster: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80' },
+      { id: 'd4', file_type: 'image', aspect: 'square', caption: 'กาแฟดริปแก้วโปรดในวันฝนพรำ', created_at: '2026-12-14T09:15:00Z', file_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd5', file_type: 'image', aspect: 'tall', caption: 'ทางช้างเผือกคืนฟ้าเปิดบนยอดดอย', created_at: '2026-12-12T23:10:00Z', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd6', file_type: 'image', aspect: 'portrait', caption: 'เงาสะท้อนแสงอาทิตย์ตกริมทะเล', created_at: '2026-12-10T17:50:00Z', file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd7', file_type: 'video', aspect: 'landscape', duration: '0:12', caption: 'คลื่นทะเลและแสงแดดอุ่นๆ ช่วงบ่าย', created_at: '2026-12-08T16:10:00Z', file_url: 'https://www.w3schools.com/html/mov_bbb.mp4', poster: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=800&q=80' },
+      { id: 'd8', file_type: 'image', aspect: 'landscape', caption: 'ถนนสายโรแมนติกท่ามกลางใบไม้เปลี่ยนสี', created_at: '2026-12-06T15:00:00Z', file_url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd9', file_type: 'image', aspect: 'square', caption: 'มุมถ่ายภาพสถาปัตยกรรมแสงเงา', created_at: '2026-12-04T11:40:00Z', file_url: 'https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd10', file_type: 'image', aspect: 'portrait', caption: 'ทริปเดินป่ากับแสงแดดลอดผ่านทิวสน', created_at: '2026-12-02T08:30:00Z', file_url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd11', file_type: 'image', aspect: 'tall', caption: 'โคมไฟเมืองเก่าในคืนฤดูหนาว', created_at: '2026-11-28T20:15:00Z', file_url: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd12', file_type: 'image', aspect: 'landscape', caption: 'คืนแคมป์ปิ้งใต้แสงดาวและกองไฟ', created_at: '2026-11-25T21:00:00Z', file_url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd13', file_type: 'image', aspect: 'square', caption: 'โมเมนต์ถ่ายสตรีทโฟโต้ในเมืองใหญ่', created_at: '2026-11-21T18:20:00Z', file_url: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd14', file_type: 'image', aspect: 'portrait', caption: 'วิวหน้าต่างเครื่องบินเหนือทะเลเมฆสีชมพู', created_at: '2026-11-18T07:05:00Z', file_url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd15', file_type: 'image', aspect: 'landscape', caption: 'สะพานแขวนในม่านหมอกยามเย็น', created_at: '2026-11-14T17:40:00Z', file_url: 'https://images.unsplash.com/photo-1449034446853-66c86144b0ad?auto=format&fit=crop&w=1000&q=85' },
+      { id: 'd16', file_type: 'image', aspect: 'portrait', caption: 'แสงออโรร่าสีเขียวมรกตกลางท้องฟ้า', created_at: '2026-11-10T22:55:00Z', file_url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd17', file_type: 'image', aspect: 'square', caption: 'เก็บภาพความทรงจำไว้ด้วยกล้องฟิล์ม', created_at: '2026-11-05T13:15:00Z', file_url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=900&q=85' },
+      { id: 'd18', file_type: 'image', aspect: 'tall', caption: 'คลื่นสีครามกระทบโขดหินยามเช้า', created_at: '2026-11-01T06:20:00Z', file_url: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=900&q=85' },
+    ];
+
+    // State
+    let allMedia = [];
+    let activeMedia = [];
+    let currentCategory = 'all';
+    let currentLightboxIndex = -1;
+
+    // Spatial Physics State
+    const stage = document.getElementById('spatialStage');
+    let cards = [];
+    let worldW = 1600;
+    let worldH = 1600;
+    let camX = 0;
+    let camY = 0;
+    let velX = 0;
+    let velY = 0;
+    let targetCamX = null;
+    let targetCamY = null;
+    let zoomScale = 1;
+    let isPointerDown = false;
+    let activePointerId = null;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let downX = 0;
+    let downY = 0;
+    let dragDistance = 0;
+    let hasDraggedOnce = false;
+    let lastFrameTime = performance.now();
+    let idleTime = 0;
+    let rafId = null;
+
+    // Pinch zoom tracking
+    const activePointers = new Map();
+    let initialPinchDist = null;
+    let initialPinchZoom = 1;
+
+    // Deterministic seeded PRNG for artistic, repeatable spatial collage
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function hexToRgb(hex) {
+      const clean = (hex || '#22d3ee').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      if (Number.isNaN(num)) return '34, 211, 238';
+      return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+    }
+
+    function applyProfileUI(profile, isDemo) {
+      const accent = /^#[0-9A-Fa-f]{6}$/.test(profile.accent_color || '') ? profile.accent_color : '#22d3ee';
+      document.documentElement.style.setProperty('--accent', accent);
+      document.documentElement.style.setProperty('--accent-rgb', hexToRgb(accent));
+
+      document.getElementById('ownerName').textContent = profile.display_name || profile.username || 'HoloFram';
+      document.getElementById('ownerBio').textContent = profile.bio || `@${profile.username || 'gallery'}`;
+      document.getElementById('ownerAvatar').src =
+        profile.avatar_url || DEMO_PROFILE.avatar_url;
+      document.title = `${profile.display_name || 'HoloFram'} — 3D Memory Gallery`;
+
+      const demoPill = document.getElementById('demoPill');
+      if (isDemo) demoPill.classList.remove('hidden');
+      else demoPill.classList.add('hidden');
+    }
+
+    function formatDuration(sec) {
+      if (!sec || !Number.isFinite(sec)) return 'VIDEO';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    // =========================================================================
+    // BUILD ORGANIC 3D SPATIAL LAYOUT (Freeform Collage with Depth Z-Layers)
+    // =========================================================================
+    function buildSpatialCanvas(items) {
+      stage.innerHTML = '';
+      cards = [];
+
+      const emptyState = document.getElementById('emptyGalleryState');
+      if (!items.length) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      // Duplicate small datasets seamlessly into spatial tiles so the infinite 3D field feels rich & full
+      const minCards = window.innerWidth < 640 ? 16 : 22;
+      const spatialItems = [];
+      let copyIdx = 0;
+      while (spatialItems.length < Math.max(items.length, minCards)) {
+        for (let i = 0; i < items.length; i++) {
+          spatialItems.push({ item: items[i], sourceIndex: i, instanceId: `${items[i].id}_${copyIdx}` });
+          if (spatialItems.length >= Math.max(items.length, minCards)) break;
+        }
+        copyIdx++;
+      }
+
+      const count = spatialItems.length;
+      const isMobile = window.innerWidth < 640;
+      const baseUnit = isMobile ? 168 : 220;
+
+      // Calculate organic virtual world dimensions for seamless infinite wrapping
+      const cols = Math.max(4, Math.ceil(Math.sqrt(count * (isMobile ? 0.9 : 1.35))));
+      const rows = Math.max(4, Math.ceil(count / cols));
+      const cellW = baseUnit * 1.18;
+      const cellH = baseUnit * 1.24;
+      worldW = cols * cellW;
+      worldH = rows * cellH;
+
+      const rand = mulberry32(20261224 + count * 97);
+      const aspectPresets = [
+        { name: 'portrait', w: 0.92, h: 1.24 },
+        { name: 'landscape', w: 1.26, h: 0.88 },
+        { name: 'square', w: 1.0, h: 1.0 },
+        { name: 'tall', w: 0.84, h: 1.34 },
+      ];
+
+      // Shuffle slot indices organically so layers & aspect ratios mix naturally (not grid-like)
+      const slots = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          slots.push({ r, c });
+        }
+      }
+      for (let i = slots.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [slots[i], slots[j]] = [slots[j], slots[i]];
+      }
+
+      spatialItems.forEach((entry, idx) => {
+        const { item, sourceIndex } = entry;
+        const slot = slots[idx % slots.length];
+
+        // Assign 3 Depth Layers: 0 = Deep (back), 1 = Mid, 2 = Focal (front)
+        const layerRoll = idx % 7;
+        let layerName = 'mid';
+        let depth = 0.86;
+        let baseScale = 0.92;
+        let baseOpacity = 0.92;
+        let baseBlur = 0.35;
+        let zIndex = 20;
+
+        if (layerRoll === 0 || layerRoll === 4) {
+          // Deep Layer (Back) — smaller, softer blur, slower parallax
+          layerName = 'deep';
+          depth = 0.56 + rand() * 0.1;
+          baseScale = 0.68 + rand() * 0.1;
+          baseOpacity = 0.62 + rand() * 0.14;
+          baseBlur = 1.9 + rand() * 1.1;
+          zIndex = 8 + Math.floor(rand() * 6);
+        } else if (layerRoll === 2 || layerRoll === 5) {
+          // Focal Layer (Front) — largest, crispest, fastest parallax
+          layerName = 'focal';
+          depth = 1.12 + rand() * 0.12;
+          baseScale = 1.05 + rand() * 0.12;
+          baseOpacity = 1.0;
+          baseBlur = 0;
+          zIndex = 34 + Math.floor(rand() * 8);
+        } else {
+          // Mid Layer
+          layerName = 'mid';
+          depth = 0.82 + rand() * 0.12;
+          baseScale = 0.88 + rand() * 0.1;
+          baseOpacity = 0.88 + rand() * 0.1;
+          baseBlur = rand() < 0.45 ? 0.5 : 0;
+          zIndex = 20 + Math.floor(rand() * 8);
+        }
+
+        // Aspect Ratio Variety
+        let preset = aspectPresets.find((p) => p.name === item.aspect);
+        if (!preset) {
+          preset = aspectPresets[Math.floor(rand() * aspectPresets.length)];
+        }
+        const width = Math.round(baseUnit * preset.w);
+        const height = Math.round(baseUnit * preset.h);
+
+        // Organic jitter inside cell (allows tasteful partial overlap, breaks any grid feeling)
+        const jitterX = (rand() - 0.5) * cellW * 0.72;
+        const jitterY = (rand() - 0.5) * cellH * 0.72;
+        const baseX = (slot.c + 0.5) * cellW + jitterX - worldW / 2;
+        const baseY = (slot.r + 0.5) * cellH + jitterY - worldH / 2;
+
+        // Organic Tilt: -8deg to +8deg alternating feel
+        const tiltSign = idx % 2 === 0 ? 1 : -1;
+        const tilt = tiltSign * (2.2 + rand() * 5.8);
+
+        // Micro ambient float phase
+        const floatPhase = rand() * Math.PI * 2;
+        const floatAmp = layerName === 'focal' ? 5.5 : layerName === 'mid' ? 4 : 2.5;
+
+        // Create DOM Card
+        const el = document.createElement('div');
+        el.className = `spatial-card layer-${layerName}`;
+        el.style.width = `${width}px`;
+        el.style.height = `${height}px`;
+        el.style.zIndex = String(zIndex);
+        if (baseBlur > 0.05) {
+          el.style.filter = `blur(${baseBlur.toFixed(1)}px)`;
+        }
+
+        let videoEl = null;
+        if (item.file_type === 'video') {
+          el.innerHTML = `
+            <video src="${item.file_url}"
+                   ${item.poster ? `poster="${item.poster}"` : ''}
+                   muted loop playsinline preload="metadata"></video>
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div class="video-play-orb w-12 h-12 rounded-full flex items-center justify-center">
+                <svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/55 backdrop-blur-md text-white/95 border border-white/15 flex items-center gap-1 pointer-events-none">
+              <span class="w-1.5 h-1.5 rounded-full" style="background: var(--accent);"></span>
+              <span class="video-dur-label">${item.duration || 'VIDEO'}</span>
+            </div>
+          `;
+          videoEl = el.querySelector('video');
+          const durLabel = el.querySelector('.video-dur-label');
+          videoEl.addEventListener('loadedmetadata', () => {
+            if (!item.duration && videoEl.duration) {
+              durLabel.textContent = formatDuration(videoEl.duration);
+            }
+          });
+        } else {
+          const img = document.createElement('img');
+          img.src = item.file_url;
+          img.alt = item.caption || 'Memory';
+          img.loading = layerName === 'deep' ? 'lazy' : 'eager';
+          img.decoding = 'async';
+          el.appendChild(img);
+        }
+
+        // Open Lightbox on clean Tap (when user didn't drag)
+        el.addEventListener('click', (e) => {
+          if (dragDistance > 8) return;
+          e.stopPropagation();
+          openLightbox(sourceIndex);
+        });
+
+        stage.appendChild(el);
+
+        cards.push({
+          el,
+          videoEl,
+          item,
+          sourceIndex,
+          baseX,
+          baseY,
+          width,
+          height,
+          depth,
+          baseScale,
+          baseOpacity,
+          baseBlur,
+          tilt,
+          floatPhase,
+          floatAmp,
+          isPlayingPreview: false,
+        });
+      });
+
+      // Reset camera gently to center
+      camX = 0;
+      camY = 0;
+      velX = 0;
+      velY = 0;
+      targetCamX = null;
+      targetCamY = null;
+    }
+
+    // =========================================================================
+    // 60FPS SPATIAL RENDER LOOP (Infinite Toroidal Wrap + Parallax + Focus)
+    // =========================================================================
+    function wrapCoord(val, span) {
+      const half = span * 0.5;
+      return ((((val + half) % span) + span) % span) - half;
+    }
+
+    function animateSpatial(now) {
+      const dt = Math.min(32, now - lastFrameTime) / 16.6667; // Normalized to 60fps
+      lastFrameTime = now;
+      idleTime += dt * 0.018;
+
+      // Smooth Recenter Animation or Momentum Inertia
+      if (targetCamX !== null && targetCamY !== null) {
+        camX += (targetCamX - camX) * 0.12 * dt;
+        camY += (targetCamY - camY) * 0.12 * dt;
+        if (Math.hypot(targetCamX - camX, targetCamY - camY) < 0.8) {
+          camX = targetCamX;
+          camY = targetCamY;
+          targetCamX = null;
+          targetCamY = null;
+        }
+      } else if (!isPointerDown) {
+        camX += velX * dt;
+        camY += velY * dt;
+        const friction = Math.pow(0.935, dt);
+        velX *= friction;
+        velY *= friction;
+        if (Math.abs(velX) < 0.03) velX = 0;
+        if (Math.abs(velY) < 0.03) velY = 0;
+      }
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const centerX = vw * 0.5;
+      const centerY = vh * 0.52;
+      const maxFocusDist = Math.hypot(vw * 0.55, vh * 0.55);
+      const videoPreviewRadius = Math.min(vw, vh) * 0.34;
+      const lightboxOpen = currentLightboxIndex !== -1;
+
+      for (let i = 0; i < cards.length; i++) {
+        const c = cards[i];
+
+        // Parallax camera offset scaled by card Z-depth (front cards move faster than deep cards!)
+        const parX = c.baseX + camX * c.depth;
+        const parY = c.baseY + camY * c.depth;
+
+        // Infinite Toroidal Wrapping so dragging 4 directions never runs out of memories
+        const wrappedX = wrapCoord(parX, worldW);
+        const wrappedY = wrapCoord(parY, worldH);
+
+        // Subtle living ambient float
+        const floatX = Math.cos(idleTime + c.floatPhase) * c.floatAmp * 0.55;
+        const floatY = Math.sin(idleTime * 1.15 + c.floatPhase) * c.floatAmp;
+
+        const screenX = centerX + wrappedX * zoomScale + floatX;
+        const screenY = centerY + wrappedY * zoomScale + floatY;
+
+        // Proximity to viewport center (Apple Watch-inspired gentle spatial magnification)
+        const distFromCenter = Math.hypot(screenX - centerX, screenY - centerY);
+        const normDist = Math.min(1, distFromCenter / maxFocusDist);
+        const centerBoost = (1 - normDist * normDist) * 0.14;
+        const finalScale = (c.baseScale + centerBoost) * zoomScale;
+
+        // Smooth edge fade
+        const edgeFade = Math.max(0.28, 1 - Math.pow(normDist, 2.4) * 0.45);
+        const finalOpacity = Math.min(1, c.baseOpacity * edgeFade);
+
+        // GPU-composited transform ONLY (60fps zero reflow!)
+        const tx = screenX - c.width * 0.5;
+        const ty = screenY - c.height * 0.5;
+        c.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${finalScale.toFixed(3)}) rotate(${c.tilt.toFixed(2)}deg)`;
+        c.el.style.opacity = finalOpacity.toFixed(3);
+
+        // Auto muted-loop video preview when gliding near viewport center
+        if (c.videoEl) {
+          const shouldPreview = !lightboxOpen && distFromCenter < videoPreviewRadius;
+          if (shouldPreview && !c.isPlayingPreview) {
+            c.isPlayingPreview = true;
+            c.el.classList.add('is-previewing');
+            c.videoEl.play().catch(() => {});
+          } else if (!shouldPreview && c.isPlayingPreview) {
+            c.isPlayingPreview = false;
+            c.el.classList.remove('is-previewing');
+            c.videoEl.pause();
+          }
+        }
+      }
+
+      rafId = requestAnimationFrame(animateSpatial);
+    }
+
+    // =========================================================================
+    // TOUCH / MOUSE 4-DIRECTION PAN + INERTIA + WHEEL + PINCH ZOOM
+    // =========================================================================
+    stage.addEventListener('pointerdown', (e) => {
+      if (currentLightboxIndex !== -1) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        initialPinchZoom = zoomScale;
+        isPointerDown = false;
+        return;
+      }
+
+      isPointerDown = true;
+      activePointerId = e.pointerId;
+      targetCamX = null;
+      targetCamY = null;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      downX = e.clientX;
+      downY = e.clientY;
+      dragDistance = 0;
+      velX = 0;
+      velY = 0;
+      stage.classList.add('dragging');
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch zoom
+      if (activePointers.size === 2 && initialPinchDist) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const nextZoom = initialPinchZoom * (dist / initialPinchDist);
+        zoomScale = Math.max(0.68, Math.min(1.45, nextZoom));
+        return;
+      }
+
+      if (!isPointerDown || e.pointerId !== activePointerId) return;
+
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+
+      dragDistance = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (dragDistance > 12 && !hasDraggedOnce) {
+        hasDraggedOnce = true;
+        document.getElementById('gestureHint').classList.add('faded');
+      }
+
+      camX += dx / zoomScale;
+      camY += dy / zoomScale;
+
+      // Smooth velocity sampling for silky inertia flick
+      velX = velX * 0.45 + (dx / zoomScale) * 0.55;
+      velY = velY * 0.45 + (dy / zoomScale) * 0.55;
+    });
+
+    function releasePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) initialPinchDist = null;
+      if (e.pointerId === activePointerId) {
+        isPointerDown = false;
+        activePointerId = null;
+        stage.classList.remove('dragging');
+        // Clamp extreme flick speeds for comfortable glide
+        velX = Math.max(-42, Math.min(42, velX * 1.15));
+        velY = Math.max(-42, Math.min(42, velY * 1.15));
+      }
+    }
+
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
+
+    // Trackpad / Mouse Wheel 2D Pan + Ctrl-Wheel Zoom
+    stage.addEventListener('wheel', (e) => {
+      if (currentLightboxIndex !== -1) return;
+      e.preventDefault();
+      targetCamX = null;
+      targetCamY = null;
+
+      if (e.ctrlKey) {
+        zoomScale = Math.max(0.68, Math.min(1.45, zoomScale - e.deltaY * 0.002));
+      } else {
+        camX -= (e.deltaX * 0.85) / zoomScale;
+        camY -= (e.deltaY * 0.85) / zoomScale;
+        velX = (-e.deltaX * 0.14) / zoomScale;
+        velY = (-e.deltaY * 0.14) / zoomScale;
+      }
+
+      if (!hasDraggedOnce) {
+        hasDraggedOnce = true;
+        document.getElementById('gestureHint').classList.add('faded');
+      }
+    }, { passive: false });
+
+    // Recenter Button
+    document.getElementById('recenterBtn').addEventListener('click', () => {
+      velX = 0;
+      velY = 0;
+      targetCamX = 0;
+      targetCamY = 0;
+      zoomScale = 1;
+    });
+
+    // =========================================================================
+    // CATEGORY FILTER PILLS
+    // =========================================================================
+    function setCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.cat === cat);
+      });
+      activeMedia =
+        cat === 'all' ? [...allMedia] : allMedia.filter((m) => m.file_type === cat);
+      buildSpatialCanvas(activeMedia);
+    }
+
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => setCategory(btn.dataset.cat));
+    });
+    document.getElementById('resetFilterBtn').addEventListener('click', () => setCategory('all'));
+
+    // =========================================================================
+    // FULLSCREEN LIGHTBOX VIEWER (Swipe-down to close + Video with sound)
+    // =========================================================================
+    const lightbox = document.getElementById('lightbox');
+    const lightboxContentWrap = document.getElementById('lightboxContentWrap');
+    const lightboxMediaBox = document.getElementById('lightboxMediaBox');
+    const lightboxCaption = document.getElementById('lightboxCaption');
+    const lightboxDate = document.getElementById('lightboxDate');
+    const lightboxCounter = document.getElementById('lightboxCounter');
+
+    function pauseAllCanvasPreviews() {
+      cards.forEach((c) => {
+        if (c.videoEl && c.isPlayingPreview) {
+          c.isPlayingPreview = false;
+          c.el.classList.remove('is-previewing');
+          c.videoEl.pause();
+        }
+      });
+    }
+
+    function renderLightboxItem() {
+      const item = activeMedia[currentLightboxIndex];
+      if (!item) return;
+
+      lightboxMediaBox.innerHTML = '';
+      if (item.file_type === 'video') {
+        const video = document.createElement('video');
+        video.src = item.file_url;
+        if (item.poster) video.poster = item.poster;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.muted = false;
+        lightboxMediaBox.appendChild(video);
+        video.play().catch(() => {
+          // If browser blocks unmuted autoplay, fallback gracefully with controls ready
+          video.muted = true;
+          video.play().catch(() => {});
+        });
+      } else {
+        const img = document.createElement('img');
+        img.src = item.file_url;
+        img.alt = item.caption || 'Memory';
+        lightboxMediaBox.appendChild(img);
+      }
+
+      lightboxCaption.textContent = item.caption || '';
+      lightboxCounter.textContent = `${currentLightboxIndex + 1} / ${activeMedia.length}`;
+      if (item.created_at) {
+        const d = new Date(item.created_at);
+        lightboxDate.textContent = Number.isNaN(d.getTime())
+          ? ''
+          : d.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+      } else {
+        lightboxDate.textContent = '';
+      }
+    }
+
+    function openLightbox(index) {
+      if (!activeMedia.length) return;
+      currentLightboxIndex = Math.max(0, Math.min(activeMedia.length - 1, index));
+      pauseAllCanvasPreviews();
+      renderLightboxItem();
+      lightboxContentWrap.style.transform = '';
+      lightbox.style.background = '';
+      lightbox.classList.add('open');
+    }
+
+    function closeLightbox() {
+      const vid = lightboxMediaBox.querySelector('video');
+      if (vid) vid.pause();
+      lightbox.classList.remove('open');
+      currentLightboxIndex = -1;
+      setTimeout(() => {
+        if (currentLightboxIndex === -1) {
+          lightboxMediaBox.innerHTML = '';
+          lightboxContentWrap.style.transform = '';
+        }
+      }, 280);
+    }
+
+    function navigateLightbox(step) {
+      if (currentLightboxIndex === -1 || !activeMedia.length) return;
+      const prevVid = lightboxMediaBox.querySelector('video');
+      if (prevVid) prevVid.pause();
+      currentLightboxIndex = (currentLightboxIndex + step + activeMedia.length) % activeMedia.length;
+      renderLightboxItem();
+    }
+
+    document.getElementById('lightboxCloseBtn').addEventListener('click', closeLightbox);
+    document.getElementById('lightboxPrevBtn').addEventListener('click', () => navigateLightbox(-1));
+    document.getElementById('lightboxNextBtn').addEventListener('click', () => navigateLightbox(1));
+
+    // Close on clicking dark backdrop
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    // Download current item
+    document.getElementById('lightboxDownloadBtn').addEventListener('click', async () => {
+      const item = activeMedia[currentLightboxIndex];
+      if (!item) return;
+      const ext = item.file_type === 'video' ? 'mp4' : 'jpg';
+      const filename = `HoloFram-memory-${currentLightboxIndex + 1}.${ext}`;
+      try {
+        const res = await fetch(item.file_url);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      } catch {
+        window.open(item.file_url, '_blank', 'noopener');
+      }
+    });
+
+    // Swipe-down to close & horizontal swipe to switch item inside Lightbox
+    let lbTouchStartX = 0;
+    let lbTouchStartY = 0;
+    let lbSwiping = false;
+    let lbDeltaY = 0;
+    let lbDeltaX = 0;
+
+    lightbox.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('video')) return;
+      lbSwiping = true;
+      lbTouchStartX = e.clientX;
+      lbTouchStartY = e.clientY;
+      lbDeltaX = 0;
+      lbDeltaY = 0;
+      lightboxContentWrap.style.transition = 'none';
+    });
+
+    lightbox.addEventListener('pointermove', (e) => {
+      if (!lbSwiping) return;
+      lbDeltaX = e.clientX - lbTouchStartX;
+      lbDeltaY = e.clientY - lbTouchStartY;
+
+      if (Math.abs(lbDeltaY) > Math.abs(lbDeltaX) && lbDeltaY > 0) {
+        const progress = Math.min(1, lbDeltaY / 260);
+        lightboxContentWrap.style.transform = `translate3d(0, ${lbDeltaY}px, 0) scale(${1 - progress * 0.14})`;
+        lightbox.style.background = `rgba(3, 5, 11, ${(0.84 * (1 - progress * 0.65)).toFixed(2)})`;
+      }
+    });
+
+    function endLightboxSwipe() {
+      if (!lbSwiping) return;
+      lbSwiping = false;
+      lightboxContentWrap.style.transition = '';
+
+      if (lbDeltaY > 110 && Math.abs(lbDeltaY) > Math.abs(lbDeltaX)) {
+        closeLightbox();
+      } else if (Math.abs(lbDeltaX) > 75 && Math.abs(lbDeltaX) > Math.abs(lbDeltaY)) {
+        lightboxContentWrap.style.transform = '';
+        lightbox.style.background = '';
+        navigateLightbox(lbDeltaX < 0 ? 1 : -1);
+      } else {
+        lightboxContentWrap.style.transform = '';
+        lightbox.style.background = '';
+      }
+    }
+
+    lightbox.addEventListener('pointerup', endLightboxSwipe);
+    lightbox.addEventListener('pointercancel', endLightboxSwipe);
+
+    // Keyboard shortcuts for Desktop
+    window.addEventListener('keydown', (e) => {
+      if (currentLightboxIndex === -1) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') navigateLightbox(-1);
+      if (e.key === 'ArrowRight') navigateLightbox(1);
+    });
+
+    // Rebuild gently on resize
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (activeMedia.length) buildSpatialCanvas(activeMedia);
+      }, 220);
+    });
+
+    // =========================================================================
+    // DATA LOADER (Supabase Public Query + Automatic Fallback Demo Mode)
+    // =========================================================================
+    async function initGallery() {
+      const params = new URLSearchParams(window.location.search);
+      const usernameParam = (params.get('u') || '').trim().toLowerCase();
+      const forceDemo = params.get('demo') === '1';
+
+      let loadedReal = false;
+
+      if (supabaseClient && !forceDemo && usernameParam) {
+        try {
+          const { data: profile, error: profErr } = await supabaseClient
+            .from('profiles')
+            .select('*')
+            .eq('username', usernameParam)
+            .maybeSingle();
+
+          if (!profErr && profile) {
+            const { data: media, error: mediaErr } = await supabaseClient
+              .from('media')
+              .select('*')
+              .eq('user_id', profile.id)
+              .order('created_at', { ascending: false });
+
+            if (!mediaErr) {
+              applyProfileUI(profile, false);
+              allMedia = media || [];
+              loadedReal = true;
+            }
+          }
+        } catch (err) {
+          console.warn('Supabase gallery load warning, falling back to demo mode:', err);
+        }
+      }
+
+      if (!loadedReal) {
+        applyProfileUI(DEMO_PROFILE, true);
+        allMedia = [...DEMO_MEDIA];
+      }
+
+      setCategory('all');
+      if (!rafId) {
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(animateSpatial);
+      }
+
+      // Fade out loading screen
+      const loader = document.getElementById('loadingOverlay');
+      loader.style.opacity = '0';
+      setTimeout(() => loader.remove(), 420);
+    }
+
+    initGallery();
+  </script>
+</body>
+</html>
