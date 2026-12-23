@@ -198,6 +198,10 @@
       <p class="text-slate-400 text-sm mt-1.5">
         QR Memory Gallery • แกลเลอรีความทรงจำ 3 มิติส่วนตัว
       </p>
+      <p class="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-full text-[11px] font-medium bg-cyan-500/10 border border-cyan-400/25 text-cyan-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
+        <span>ใช้บัญชี DarkChat เข้าสู่ระบบได้ทันที • เก็บไฟล์คุณภาพ 100% บน R2</span>
+      </p>
     </div>
 
     <!-- Demo / Setup Notice (แสดงอัตโนมัติเมื่อยังไม่ได้วาง Supabase Key) -->
@@ -355,20 +359,31 @@
 
   <script>
     // =========================================================================
-    // [ตั้งค่า SUPABASE] นำ Project URL และ Anon Key จาก Supabase Dashboard มาวางที่นี่
-    // (Settings -> API -> Project URL และ anon public key)
+    // [ตั้งค่า DARKCHAT AUTH + HOLOFRAM DB + CLOUDFLARE WORKER R2 API]
+    // - ล็อกอิน / สมัครสมาชิกผ่าน DarkChat Supabase Auth
+    // - เก็บข้อมูลโปรไฟล์/สื่อบน HoloFram Supabase DB และไฟล์ต้นฉบับ 100% บน R2 ผ่าน Worker
     // =========================================================================
-    const SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+    const DARKCHAT_SUPABASE_URL = 'https://ealxfgjuiwoewwxxyppu.supabase.co';
+    const DARKCHAT_SUPABASE_ANON_KEY = 'sb_publishable_E3FljLn7ipcoNzfXds3T9A_o4pj4d7z';
+
+    const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
+    const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+
+    const WORKER_API_URL = 'https://holofram-api.bossrachun96.workers.dev';
 
     const isSupabaseConfigured =
-      SUPABASE_URL &&
-      SUPABASE_ANON_KEY &&
-      !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
-      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+      Boolean(DARKCHAT_SUPABASE_URL && DARKCHAT_SUPABASE_ANON_KEY && HOLOFRAM_SUPABASE_URL && HOLOFRAM_SUPABASE_ANON_KEY);
 
-    const supabaseClient = isSupabaseConfigured
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    const darkChatClient = isSupabaseConfigured
+      ? window.supabase.createClient(DARKCHAT_SUPABASE_URL, DARKCHAT_SUPABASE_ANON_KEY, {
+          auth: { storageKey: 'holofram-darkchat-auth' },
+        })
+      : null;
+
+    const holoFramClient = isSupabaseConfigured
+      ? window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
       : null;
 
     // UI Elements
@@ -387,11 +402,27 @@
       setupBanner.classList.remove('hidden');
     }
 
-    // ตรวจสอบ Session ปัจจุบัน ถ้าล็อกอินอยู่แล้วให้เด้งไป admin.html ทันที
+    async function ensureHoloFramProfile(accessToken, payload = {}) {
+      const res = await fetch(`${WORKER_API_URL}/api/profile/ensure`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'ไม่สามารถสร้างโปรไฟล์ HoloFram ได้');
+      }
+      return res.json();
+    }
+
+    // ตรวจสอบ Session ปัจจุบันจาก DarkChat ถ้าล็อกอินอยู่แล้วให้เด้งไป admin.html ทันที
     (async function checkExistingSession() {
-      if (!supabaseClient) return;
+      if (!darkChatClient) return;
       try {
-        const { data: { session } } = await supabaseClient.auth.getSession();
+        const { data: { session } } = await darkChatClient.auth.getSession();
         if (session) {
           window.location.replace('admin.html');
         }
@@ -475,7 +506,7 @@
         return;
       }
 
-      if (!supabaseClient) {
+      if (!holoFramClient) {
         usernameStatus.textContent = 'รูปแบบถูกต้อง';
         usernameStatus.className = 'text-[11px] text-cyan-300';
         return;
@@ -485,7 +516,7 @@
       usernameStatus.className = 'text-[11px] text-slate-400';
       clearTimeout(usernameCheckTimer);
       usernameCheckTimer = setTimeout(async () => {
-        const { data, error } = await supabaseClient
+        const { data, error } = await holoFramClient
           .from('profiles')
           .select('username')
           .eq('username', cleaned)
@@ -502,13 +533,13 @@
       }, 380);
     });
 
-    // Handle Login
+    // Handle Login (DarkChat Auth SSO -> Ensure HoloFram Profile via Worker)
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAlert();
 
-      if (!supabaseClient) {
-        showAlert('กรุณานำ SUPABASE_URL และ SUPABASE_ANON_KEY มาใส่ในไฟล์ก่อนเข้าสู่ระบบ (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
+      if (!darkChatClient) {
+        showAlert('ยังไม่ได้ตั้งค่า DarkChat Auth (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
         return;
       }
 
@@ -518,8 +549,13 @@
 
       setLoading(btn, true, 'เข้าสู่ระบบจัดการอัลบั้ม');
       try {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const { data, error } = await darkChatClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (data.session?.access_token) {
+          await ensureHoloFramProfile(data.session.access_token).catch((err) =>
+            console.warn('Profile ensure will retry in admin:', err)
+          );
+        }
         window.location.href = 'admin.html';
       } catch (err) {
         const msg = err.message?.includes('Invalid login credentials')
@@ -533,13 +569,13 @@
       }
     });
 
-    // Handle Register
+    // Handle Register (Sign up on DarkChat Auth -> Create HoloFram Profile via Worker)
     registerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAlert();
 
-      if (!supabaseClient) {
-        showAlert('กรุณานำ SUPABASE_URL และ SUPABASE_ANON_KEY มาใส่ในไฟล์ก่อนสมัครสมาชิก (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
+      if (!darkChatClient || !holoFramClient) {
+        showAlert('ยังไม่ได้ตั้งค่าระบบ Auth (หรือกดปุ่มดูโหมด Demo ด้านบน)', 'info');
         return;
       }
 
@@ -556,8 +592,8 @@
 
       setLoading(btn, true, 'สร้างบัญชีและเปิดแกลเลอรีของฉัน');
       try {
-        // ตรวจสอบว่า username ซ้ำหรือไม่ก่อนสมัคร
-        const { data: existing } = await supabaseClient
+        // ตรวจสอบว่า username ซ้ำใน HoloFram หรือไม่ก่อนสมัคร
+        const { data: existing } = await holoFramClient
           .from('profiles')
           .select('id')
           .eq('username', username)
@@ -567,7 +603,7 @@
           throw new Error('Username นี้มีผู้ใช้งานแล้ว กรุณาเลือกชื่ออื่น');
         }
 
-        const { data, error } = await supabaseClient.auth.signUp({
+        const { data, error } = await darkChatClient.auth.signUp({
           email,
           password,
           options: {
@@ -580,21 +616,17 @@
 
         if (error) throw error;
 
-        // กรณีปิด Email Confirmation จะได้ session ทันที -> สร้าง/อัปเดตโปรไฟล์และพาไป admin.html
-        if (data.session && data.user) {
-          await supabaseClient.from('profiles').upsert({
-            id: data.user.id,
+        // กรณีปิด Email Confirmation จะได้ session ทันที -> สร้างโปรไฟล์บน HoloFram ผ่าน Worker แล้วพาไป admin.html
+        if (data.session?.access_token && data.user) {
+          await ensureHoloFramProfile(data.session.access_token, {
             username,
             display_name: displayName,
-            accent_color: '#22d3ee',
-            qr_caption: 'สแกนดูรูปและวิดีโอทั้งหมด',
-          }, { onConflict: 'id' });
-
+          });
           window.location.href = 'admin.html';
           return;
         }
 
-        // กรณีเปิด Email Confirmation ใน Supabase Auth
+        // กรณีเปิด Email Confirmation ใน DarkChat Auth
         showAlert('สมัครสมาชิกสำเร็จ! กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นกลับมาเข้าสู่ระบบได้เลย', 'success');
         registerForm.reset();
         switchTab('login');

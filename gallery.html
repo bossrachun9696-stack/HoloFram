@@ -424,20 +424,20 @@
 
   <script>
     // =========================================================================
-    // [ตั้งค่า SUPABASE] นำ Project URL และ Anon Key จาก Supabase Dashboard มาวางที่นี่
-    // หากยังไม่ใส่ ระบบจะเปิด "โหมดข้อมูลจำลองของ บอส (Fallback Demo Mode)" ให้ทดลองปัดเล่น 3D ได้ทันที
+    // [ตั้งค่า SUPABASE] HoloFram Database (Public Read-Only) + รูป/วิดีโอคุณภาพ 100% จาก Cloudflare R2
+    // หากเปิดหน้าโดยไม่มี ?u=username ระบบจะเปิดโหมดตัวอย่างของ "บอส" ให้ลองปัดเล่น 3D ได้ทันที
     // =========================================================================
-    const SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+    const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
+    const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
 
     const isSupabaseConfigured =
-      SUPABASE_URL &&
-      SUPABASE_ANON_KEY &&
-      !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
-      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+      HOLOFRAM_SUPABASE_URL &&
+      HOLOFRAM_SUPABASE_ANON_KEY &&
+      !HOLOFRAM_SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+      !HOLOFRAM_SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
 
     const supabaseClient = isSupabaseConfigured
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY)
       : null;
 
     // =========================================================================
@@ -1069,14 +1069,32 @@
       if (e.target === lightbox) closeLightbox();
     });
 
-    // Download current item
+    // Download current item (100% original quality directly from R2)
+    function getDownloadExtension(item) {
+      const src = item.storage_path || item.file_url || '';
+      const cleanPath = src.split('?')[0].split('#')[0];
+      const dot = cleanPath.lastIndexOf('.');
+      if (dot !== -1) {
+        const ext = cleanPath.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (ext.length >= 2 && ext.length <= 5) return ext;
+      }
+      if (item.mime_type) {
+        const sub = item.mime_type.split('/')[1]?.split(';')[0]?.toLowerCase();
+        if (sub === 'jpeg') return 'jpg';
+        if (sub === 'quicktime') return 'mov';
+        if (sub && sub.length <= 5) return sub;
+      }
+      return item.file_type === 'video' ? 'mp4' : 'jpg';
+    }
+
     document.getElementById('lightboxDownloadBtn').addEventListener('click', async () => {
       const item = activeMedia[currentLightboxIndex];
       if (!item) return;
-      const ext = item.file_type === 'video' ? 'mp4' : 'jpg';
+      const ext = getDownloadExtension(item);
       const filename = `HoloFram-memory-${currentLightboxIndex + 1}.${ext}`;
       try {
-        const res = await fetch(item.file_url);
+        const res = await fetch(item.file_url, { mode: 'cors' });
+        if (!res.ok) throw new Error('Download failed');
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');

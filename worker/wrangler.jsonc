@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "holofram-api",
+  "main": "index.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "R2_BUCKET",
+      "bucket_name": "holofram-memories"
+    }
+  ],
+  "vars": {
+    "DARKCHAT_SUPABASE_URL": "https://ealxfgjuiwoewwxxyppu.supabase.co",
+    "DARKCHAT_ANON_KEY": "sb_publishable_E3FljLn7ipcoNzfXds3T9A_o4pj4d7z",
+    "HOLOFRAM_SUPABASE_URL": "https://jberkejmqimcqwhspyqk.supabase.co",
+    "HOLOFRAM_ANON_KEY": "sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi",
+    "R2_PUBLIC_BASE_URL": "https://pub-8f692663e1e741c7ba03abc30beada8b.r2.dev",
+    "ALLOWED_ORIGIN": "https://bossrachun9696-stack.github.io"
+  }
+}

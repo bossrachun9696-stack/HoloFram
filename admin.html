@@ -430,7 +430,7 @@
           </svg>
         </div>
         <p class="text-sm font-semibold text-white">ลากรูปภาพหรือวิดีโอมาวางที่นี่ หรือแตะเพื่อเลือกหลายไฟล์</p>
-        <p class="text-xs text-slate-400 mt-1">รองรับ JPG, PNG, WEBP, GIF, MP4, WEBM, MOV (ไม่เกิน 100MB / ไฟล์)</p>
+        <p class="text-xs text-slate-400 mt-1">เก็บไฟล์ต้นฉบับคุณภาพ 100% บน Cloudflare R2 (ไม่บีบอัด/ไม่ลดความละเอียด • สูงสุด 100MB / ไฟล์)</p>
 
         <!-- Upload Progress Container -->
         <div id="uploadProgressWrap" class="hidden mt-5 max-w-md mx-auto text-left">
@@ -482,23 +482,105 @@
 
   <script>
     // =========================================================================
-    // [ตั้งค่า SUPABASE] นำ Project URL และ Anon Key จาก Supabase Dashboard มาวางที่นี่
+    // [ตั้งค่า DARKCHAT AUTH + HOLOFRAM DB + CLOUDFLARE WORKER R2 API]
+    // - ล็อกอินด้วย DarkChat Project (JWT ถูกส่งไปตรวจที่ Cloudflare Worker ทุกครั้ง)
+    // - อ่านข้อมูลจาก HoloFram Supabase / เขียนข้อมูล + อัปโหลดไฟล์คุณภาพ 100% ผ่าน Worker -> R2
     // =========================================================================
-    const SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+    const DARKCHAT_SUPABASE_URL = 'https://ealxfgjuiwoewwxxyppu.supabase.co';
+    const DARKCHAT_SUPABASE_ANON_KEY = 'sb_publishable_E3FljLn7ipcoNzfXds3T9A_o4pj4d7z';
 
-    const isSupabaseConfigured =
-      SUPABASE_URL &&
-      SUPABASE_ANON_KEY &&
-      !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
-      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+    const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
+    const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+
+    const WORKER_API_URL = 'https://holofram-api.bossrachun96.workers.dev';
+
+    const isSupabaseConfigured = Boolean(
+      DARKCHAT_SUPABASE_URL && DARKCHAT_SUPABASE_ANON_KEY && HOLOFRAM_SUPABASE_URL && HOLOFRAM_SUPABASE_ANON_KEY
+    );
 
     const urlParams = new URLSearchParams(window.location.search);
     const isDemoMode = !isSupabaseConfigured || urlParams.get('demo') === '1';
 
-    const supabaseClient = isSupabaseConfigured
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    const darkChatClient = isSupabaseConfigured
+      ? window.supabase.createClient(DARKCHAT_SUPABASE_URL, DARKCHAT_SUPABASE_ANON_KEY, {
+          auth: { storageKey: 'holofram-darkchat-auth' },
+        })
       : null;
+
+    const holoFramClient = isSupabaseConfigured
+      ? window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+      : null;
+
+    async function getAccessToken() {
+      if (!darkChatClient) return null;
+      const { data: { session }, error } = await darkChatClient.auth.getSession();
+      if (error || !session?.access_token) {
+        window.location.replace('index.html');
+        throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+      }
+      return session.access_token;
+    }
+
+    async function workerFetchJson(path, options = {}) {
+      const token = await getAccessToken();
+      const res = await fetch(`${WORKER_API_URL}${path}`, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(options.headers || {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `Worker request failed (${res.status})`);
+        err.code = data.code || '';
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function uploadRawFileToWorker(path, file, extraHeaders, onProgress) {
+      return new Promise(async (resolve, reject) => {
+        try {
+          const token = await getAccessToken();
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', `${WORKER_API_URL}${path}`, true);
+          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+          xhr.setRequestHeader(
+            'Content-Type',
+            file.type || (file.name.match(/\.(mp4|mov|webm|mkv)$/i) ? 'video/mp4' : 'image/jpeg')
+          );
+          xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'memory'));
+          if (extraHeaders) {
+            Object.entries(extraHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+          }
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable && typeof onProgress === 'function') {
+              onProgress(ev.loaded / ev.total);
+            }
+          };
+          xhr.onload = () => {
+            let data = {};
+            try {
+              data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+            } catch {}
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve(data);
+            } else {
+              reject(new Error(data.error || `อัปโหลดล้มเหลว (${xhr.status})`));
+            }
+          };
+          xhr.onerror = () => reject(new Error('เชื่อมต่อเซิร์ฟเวอร์อัปโหลดไม่สำเร็จ'));
+          // ส่งไฟล์ต้นฉบับ 100% แบบ Raw Binary (ห้ามบีบอัดหรือลดคุณภาพ)
+          xhr.send(file);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
 
     // App State
     let currentUser = null;
@@ -661,7 +743,7 @@
       }
     }
 
-    // Initialize Admin Page
+    // Initialize Admin Page (DarkChat Auth -> Worker Ensure Profile -> HoloFram Media)
     async function initAdmin() {
       if (isDemoMode) {
         document.getElementById('demoBadge').classList.remove('hidden');
@@ -673,45 +755,19 @@
       }
 
       try {
-        const { data: { session }, error: sessionErr } = await supabaseClient.auth.getSession();
+        const { data: { session }, error: sessionErr } = await darkChatClient.auth.getSession();
         if (sessionErr || !session) {
           window.location.replace('index.html');
           return;
         }
         currentUser = session.user;
 
-        // Fetch Profile
-        let { data: profile, error: profErr } = await supabaseClient
-          .from('profiles')
-          .select('*')
-          .eq('id', currentUser.id)
-          .maybeSingle();
-
-        if (profErr) throw profErr;
-
-        // หากยังไม่มีแถวใน profiles ให้สร้างอัตโนมัติ
-        if (!profile) {
-          const fallbackUsername =
-            (currentUser.user_metadata?.username || `user_${currentUser.id.slice(0, 8)}`)
-              .toLowerCase()
-              .replace(/[^a-z0-9_-]/g, '');
-          const fallbackDisplay = currentUser.user_metadata?.display_name || fallbackUsername;
-
-          const { data: created, error: createErr } = await supabaseClient
-            .from('profiles')
-            .insert({
-              id: currentUser.id,
-              username: fallbackUsername,
-              display_name: fallbackDisplay,
-              accent_color: '#22d3ee',
-              qr_caption: 'สแกนดูรูปและวิดีโอทั้งหมด',
-            })
-            .select()
-            .single();
-
-          if (createErr) throw createErr;
-          profile = created;
-        }
+        // ดึงหรือสร้างโปรไฟล์ HoloFram อัตโนมัติผ่าน Cloudflare Worker (ตรวจ DarkChat JWT)
+        const { profile } = await workerFetchJson('/api/profile/ensure', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
 
         currentProfile = profile;
         hydrateFormFromProfile();
@@ -736,7 +792,7 @@
         renderMediaGrid();
         return;
       }
-      const { data, error } = await supabaseClient
+      const { data, error } = await holoFramClient
         .from('media')
         .select('*')
         .eq('user_id', currentUser.id)
@@ -783,7 +839,7 @@
       }
     });
 
-    // Avatar Upload
+    // Avatar Upload (100% Original Quality -> Cloudflare Worker -> R2)
     avatarFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -792,6 +848,7 @@
         return;
       }
 
+      const previousAvatarUrl = currentProfile.avatar_url;
       // Immediate local preview
       const localUrl = URL.createObjectURL(file);
       currentProfile.avatar_url = localUrl;
@@ -802,39 +859,27 @@
         return;
       }
 
-      avatarUploadState.textContent = 'กำลังอัปโหลด...';
+      avatarUploadState.textContent = 'กำลังอัปโหลดต้นฉบับ 100%...';
       try {
-        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const filePath = `${currentUser.id}/avatar/profile_${Date.now()}.${ext}`;
+        const result = await uploadRawFileToWorker('/api/profile/avatar', file, null, (ratio) => {
+          avatarUploadState.textContent = `กำลังอัปโหลด ${Math.round(ratio * 100)}%`;
+        });
 
-        const { error: uploadErr } = await supabaseClient.storage
-          .from('memories')
-          .upload(filePath, file, { cacheControl: '3600', upsert: true });
-
-        if (uploadErr) throw uploadErr;
-
-        const { data: pub } = supabaseClient.storage.from('memories').getPublicUrl(filePath);
-        const publicAvatarUrl = pub.publicUrl;
-
-        const { error: dbErr } = await supabaseClient
-          .from('profiles')
-          .update({ avatar_url: publicAvatarUrl })
-          .eq('id', currentUser.id);
-
-        if (dbErr) throw dbErr;
-
-        currentProfile.avatar_url = publicAvatarUrl;
+        currentProfile = result.profile || { ...currentProfile, avatar_url: result.file_url };
         syncPreviewUI();
-        showToast('บันทึกรูปโปรไฟล์ใหม่เรียบร้อยแล้ว!');
+        showToast('บันทึกรูปโปรไฟล์คุณภาพเต็ม 100% บน R2 เรียบร้อยแล้ว!');
       } catch (err) {
+        currentProfile.avatar_url = previousAvatarUrl;
+        syncPreviewUI();
         showToast('อัปโหลดรูปโปรไฟล์ไม่สำเร็จ: ' + err.message, 'error');
       } finally {
+        URL.revokeObjectURL(localUrl);
         avatarUploadState.textContent = '';
         avatarFileInput.value = '';
       }
     });
 
-    // Save Profile Settings
+    // Save Profile Settings (via Worker)
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const saveBtn = document.getElementById('saveProfileBtn');
@@ -859,25 +904,19 @@
       saveBtn.disabled = true;
       saveBtn.innerHTML = '<span class="spinner"></span><span>กำลังบันทึก...</span>';
       try {
-        const { error } = await supabaseClient
-          .from('profiles')
-          .update({
+        const { profile } = await workerFetchJson('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             username,
             display_name: displayName,
             bio,
             qr_caption: qrCaption,
             accent_color: accentColor,
-          })
-          .eq('id', currentUser.id);
+          }),
+        });
 
-        if (error) {
-          if (error.code === '23505') {
-            throw new Error('Username นี้มีผู้ใช้งานแล้ว กรุณาเลือกชื่ออื่น');
-          }
-          throw error;
-        }
-
-        currentProfile = { ...currentProfile, username, display_name: displayName, bio, qr_caption: qrCaption, accent_color: accentColor };
+        currentProfile = profile || { ...currentProfile, username, display_name: displayName, bio, qr_caption: qrCaption, accent_color: accentColor };
         syncPreviewUI();
         showToast('บันทึกการตั้งค่าโปรไฟล์สำเร็จ!');
       } catch (err) {
@@ -1198,37 +1237,24 @@
           completed++;
         } else {
           try {
-            const safeExt = (file.name.split('.').pop() || (fileType === 'video' ? 'mp4' : 'jpg'))
-              .toLowerCase()
-              .replace(/[^a-z0-9]/g, '');
-            const uniqueName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
-            const storagePath = `${currentUser.id}/${fileType}s/${uniqueName}`;
-
-            const { error: upErr } = await supabaseClient.storage
-              .from('memories')
-              .upload(storagePath, file, { cacheControl: '3600', upsert: false });
-
-            if (upErr) throw upErr;
-
-            const { data: pub } = supabaseClient.storage.from('memories').getPublicUrl(storagePath);
-
-            const { data: inserted, error: dbErr } = await supabaseClient
-              .from('media')
-              .insert({
-                user_id: currentUser.id,
-                file_url: pub.publicUrl,
-                storage_path: storagePath,
-                file_type: fileType,
-                caption: '',
-              })
-              .select()
-              .single();
-
-            if (dbErr) throw dbErr;
+            if (file.size > 100 * 1024 * 1024) {
+              throw new Error('ไฟล์มีขนาดเกิน 100 MB');
+            }
+            const { media: inserted } = await uploadRawFileToWorker(
+              '/api/media/upload',
+              file,
+              { 'X-Caption': '' },
+              (fileRatio) => {
+                const overall = Math.round(((i + fileRatio) / validFiles.length) * 100);
+                uploadProgressPct.textContent = `${overall}%`;
+                uploadProgressBar.style.width = `${overall}%`;
+              }
+            );
             mediaItems.unshift(inserted);
             completed++;
           } catch (err) {
             console.error('Upload failed:', file.name, err);
+            showToast(`อัปโหลด ${file.name} ไม่สำเร็จ: ${err.message}`, 'error');
             failed++;
           }
         }
@@ -1369,14 +1395,13 @@
       }
 
       try {
-        const { error } = await supabaseClient
-          .from('media')
-          .update({ caption: newCaption })
-          .eq('id', editingMediaId)
-          .eq('user_id', currentUser.id);
+        const { media: updated } = await workerFetchJson(`/api/media/${editingMediaId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ caption: newCaption }),
+        });
 
-        if (error) throw error;
-        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, caption: newCaption } : m));
+        mediaItems = mediaItems.map((m) => (m.id === editingMediaId ? { ...m, ...(updated || {}), caption: newCaption } : m));
         renderMediaGrid();
         closeCaptionModal();
         showToast('อัปเดตคำบรรยายแล้ว!');
@@ -1384,15 +1409,6 @@
         showToast('บันทึกคำบรรยายไม่สำเร็จ: ' + err.message, 'error');
       }
     });
-
-    // Extract Storage Path from Public URL if storage_path column wasn't set
-    function extractStoragePath(item) {
-      if (item.storage_path) return item.storage_path;
-      const marker = '/storage/v1/object/public/memories/';
-      const idx = (item.file_url || '').indexOf(marker);
-      if (idx === -1) return null;
-      return decodeURIComponent(item.file_url.slice(idx + marker.length).split('?')[0]);
-    }
 
     window.deleteMediaItem = async function (id) {
       const item = mediaItems.find((m) => m.id === id);
@@ -1407,36 +1423,21 @@
       }
 
       try {
-        // 1. ลบไฟล์จาก Storage Bucket 'memories'
-        const storagePath = extractStoragePath(item);
-        if (storagePath) {
-          const { error: storageErr } = await supabaseClient.storage
-            .from('memories')
-            .remove([storagePath]);
-          if (storageErr) console.warn('Storage delete warning:', storageErr);
-        }
-
-        // 2. ลบแถวออกจากตาราง media
-        const { error: dbErr } = await supabaseClient
-          .from('media')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', currentUser.id);
-
-        if (dbErr) throw dbErr;
+        // ลบทั้งแถวใน HoloFram DB และไฟล์ต้นฉบับบน Cloudflare R2 ผ่าน Worker
+        await workerFetchJson(`/api/media/${id}`, { method: 'DELETE' });
 
         mediaItems = mediaItems.filter((m) => m.id !== id);
         renderMediaGrid();
-        showToast('ลบไฟล์ออกจากระบบและ Storage เรียบร้อยแล้ว');
+        showToast('ลบไฟล์ออกจากฐานข้อมูลและ R2 เรียบร้อยแล้ว');
       } catch (err) {
         showToast('ลบไฟล์ไม่สำเร็จ: ' + err.message, 'error');
       }
     };
 
-    // Logout
+    // Logout (DarkChat Auth)
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      if (supabaseClient) {
-        await supabaseClient.auth.signOut();
+      if (darkChatClient) {
+        await darkChatClient.auth.signOut();
       }
       window.location.href = 'index.html';
     });
