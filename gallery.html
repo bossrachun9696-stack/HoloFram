@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>HoloFram — 3D Spatial & Slideshow Memory Gallery</title>
-  <meta name="description" content="แกลเลอรีความทรงจำ 3 มิติอิสระ & สไลด์โชว์เต็มจอ ลากปัดดูรูปภาพและวิดีโอคุณภาพ 100%" />
+  <title>HoloFram — 3D Spatial & Fullscreen Slideshow Gallery</title>
+  <meta name="description" content="แกลเลอรีความทรงจำ 3 มิติเลื่อนไหลอิสระ & สไลด์โชว์เต็มจอพร้อมแท็กคนในรูป" />
   <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,12 +14,10 @@
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
 
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -35,7 +33,6 @@
     };
   </script>
 
-  <!-- Supabase JS v2 + PWA -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="pwa.js" defer></script>
 
@@ -47,404 +44,177 @@
       --bg-blur: 4px;
     }
 
-    * {
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    input, textarea {
-      user-select: text;
-      -webkit-user-select: text;
-    }
+    * { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #04060c;
-      color: #f8fafc;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #04060c; color: #f8fafc;
       font-family: 'Prompt', 'Plus Jakarta Sans', sans-serif;
       overscroll-behavior: none;
     }
 
-    /* =========================================================================
-       BACKGROUND THEMES (Pure Black OLED, Deep Space, Light Minimal, Custom Photo/Video)
-       ========================================================================= */
-    body.theme-pure_black {
-      background: #000000;
-    }
+    /* Themes */
+    body.theme-pure_black { background: #000000; }
     body.theme-pure_black .space-backdrop,
     body.theme-pure_black .star-dots,
-    body.theme-pure_black .vignette-overlay {
-      opacity: 0 !important;
-    }
+    body.theme-pure_black .vignette-overlay { opacity: 0 !important; }
 
-    body.theme-light {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-    body.theme-light .space-backdrop {
-      background:
-        radial-gradient(65% 55% at 50% 45%, rgba(var(--accent-rgb), 0.12) 0%, #f8fafc 60%, #e2e8f0 100%);
-    }
-    body.theme-light .star-dots,
-    body.theme-light .vignette-overlay {
-      opacity: 0 !important;
-    }
-    body.theme-light .hero-glass {
-      background: rgba(255, 255, 255, 0.82);
-      border-color: rgba(15, 23, 42, 0.12);
-      color: #0f172a;
-      box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.18);
-    }
-    body.theme-light .hero-glass h1,
-    body.theme-light .hero-glass span,
-    body.theme-light .hero-glass button {
-      color: #0f172a;
-    }
-    body.theme-light .hero-glass #ownerBio {
-      color: #475569;
-    }
-    body.theme-light .filter-pill.active,
-    body.theme-light .view-pill.active {
-      background: rgba(var(--accent-rgb), 0.25);
-      color: #0f172a;
-    }
+    body.theme-light { background: #f1f5f9; color: #0f172a; }
+    body.theme-light .space-backdrop { background: radial-gradient(65% 55% at 50% 45%, rgba(var(--accent-rgb), 0.12) 0%, #f8fafc 60%, #e2e8f0 100%); }
+    body.theme-light .star-dots, body.theme-light .vignette-overlay { opacity: 0 !important; }
+    body.theme-light .hero-glass { background: rgba(255, 255, 255, 0.84); border-color: rgba(15, 23, 42, 0.12); color: #0f172a; }
+    body.theme-light .hero-glass h1, body.theme-light .hero-glass span, body.theme-light .hero-glass button { color: #0f172a; }
+    body.theme-light .hero-glass #ownerBio { color: #475569; }
 
     .space-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
       background:
         radial-gradient(65% 55% at 50% 48%, rgba(var(--accent-rgb), 0.13) 0%, rgba(15, 23, 42, 0.35) 48%, #03050a 100%),
         radial-gradient(45% 45% at 15% 15%, rgba(99, 102, 241, 0.14), transparent 70%),
         radial-gradient(40% 40% at 85% 85%, rgba(var(--accent-rgb), 0.10), transparent 70%);
-      transition: opacity 0.35s ease;
     }
 
     .star-dots {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.35;
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.35;
       background-image:
         radial-gradient(1px 1px at 18% 24%, rgba(255,255,255,0.6), transparent),
         radial-gradient(1.5px 1.5px at 78% 18%, rgba(var(--accent-rgb), 0.7), transparent),
         radial-gradient(1px 1px at 42% 72%, rgba(255,255,255,0.5), transparent),
-        radial-gradient(1.5px 1.5px at 88% 64%, rgba(167, 139, 250, 0.6), transparent),
-        radial-gradient(1px 1px at 26% 84%, rgba(var(--accent-rgb), 0.55), transparent);
+        radial-gradient(1.5px 1.5px at 88% 64%, rgba(167, 139, 250, 0.6), transparent);
       background-size: 420px 420px;
     }
 
-    #customBgLayer {
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-      overflow: hidden;
-    }
+    #customBgLayer { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+    #customBgLayer img, #customBgLayer video { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); filter: blur(var(--bg-blur)); }
+    #customBgDim { position: absolute; inset: 0; background: rgba(0, 0, 0, var(--bg-dim)); }
+    .vignette-overlay { position: fixed; inset: 0; z-index: 15; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(3, 5, 11, 0.72) 100%); }
 
-    #customBgLayer img,
-    #customBgLayer video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scale(1.06);
-      filter: blur(var(--bg-blur));
-    }
-
-    #customBgDim {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, var(--bg-dim));
-    }
-
-    .vignette-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 15;
-      pointer-events: none;
-      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(3, 5, 11, 0.72) 100%);
-    }
-
-    /* Fixed Floating Glass HUD */
     .hero-glass {
-      background: linear-gradient(160deg, rgba(15, 23, 42, 0.72) 0%, rgba(7, 10, 20, 0.82) 100%);
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.74) 0%, rgba(7, 10, 20, 0.84) 100%);
       backdrop-filter: blur(22px) saturate(150%);
       -webkit-backdrop-filter: blur(22px) saturate(150%);
       border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow:
-        0 14px 40px -10px rgba(0, 0, 0, 0.75),
-        0 0 0 1px rgba(var(--accent-rgb), 0.12),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 40px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
 
-    .avatar-neon {
-      box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(var(--accent-rgb), 0.65);
-    }
+    .avatar-neon { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(var(--accent-rgb), 0.65); }
 
-    .filter-pill, .view-pill, .tag-chip {
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-      color: rgba(226, 232, 240, 0.72);
-    }
-
+    .filter-pill, .view-pill, .tag-chip { transition: all 0.2s ease; color: rgba(226, 232, 240, 0.72); }
     .filter-pill.active, .view-pill.active, .tag-chip.active {
-      background: rgba(var(--accent-rgb), 0.24);
-      color: #ffffff;
-      border-color: rgba(var(--accent-rgb), 0.6);
-      box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.32);
+      background: rgba(var(--accent-rgb), 0.24); color: #ffffff;
+      border-color: rgba(var(--accent-rgb), 0.6); box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.32);
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* =========================================================================
-       CARD SHAPES & FRAME STYLES (Rounded, Circle, Hexagon, Heart, Diamond, Polaroid)
-       ========================================================================= */
-    #spatialStage {
-      position: fixed;
-      inset: 0;
-      z-index: 5;
-      overflow: hidden;
-      cursor: grab;
-      touch-action: none;
-    }
+    /* Spatial 3D Cards & Shapes */
+    #spatialStage { position: fixed; inset: 0; z-index: 5; overflow: hidden; cursor: grab; touch-action: none; }
     #spatialStage.dragging { cursor: grabbing; }
+    .spatial-card { position: absolute; top: 0; left: 0; will-change: transform, opacity; transform-origin: center center; cursor: pointer; }
+    .card-media-shell { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0b1120; }
+    .card-media-shell img, .card-media-shell video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 
-    .spatial-card {
-      position: absolute;
-      top: 0;
-      left: 0;
-      will-change: transform, opacity;
-      transform-origin: center center;
-      cursor: pointer;
-    }
-
-    .card-media-shell {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #0b1120;
-    }
-
-    .card-media-shell img,
-    .card-media-shell video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      pointer-events: none;
-    }
-
-    /* Shapes */
     .shape-rounded .card-media-shell { border-radius: 22px; }
     .shape-circle .card-media-shell { border-radius: 9999px; }
-    .shape-hexagon .card-media-shell {
-      clip-path: polygon(25% 3%, 75% 3%, 98% 50%, 75% 97%, 25% 97%, 2% 50%);
-    }
-    .shape-diamond .card-media-shell {
-      clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%);
-    }
-    .shape-heart .card-media-shell {
-      clip-path: polygon(
-        50% 94%, 14% 58%, 4% 38%, 4% 24%, 12% 12%, 24% 6%, 38% 8%, 50% 20%,
-        62% 8%, 76% 6%, 88% 12%, 96% 24%, 96% 38%, 86% 58%
-      );
-    }
+    .shape-hexagon .card-media-shell { clip-path: polygon(25% 3%, 75% 3%, 98% 50%, 75% 97%, 25% 97%, 2% 50%); }
+    .shape-diamond .card-media-shell { clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%); }
+    .shape-heart .card-media-shell { clip-path: polygon(50% 94%, 14% 58%, 4% 38%, 4% 24%, 12% 12%, 24% 6%, 38% 8%, 50% 20%, 62% 8%, 76% 6%, 88% 12%, 96% 24%, 96% 38%, 86% 58%); }
+    .shape-polaroid .card-media-shell { background: #faf8f5; border-radius: 10px; padding: 8px 8px 34px 8px; box-shadow: 0 22px 45px -10px rgba(0, 0, 0, 0.72); }
+    .shape-polaroid .card-media-shell img, .shape-polaroid .card-media-shell video { border-radius: 4px; }
+    .polaroid-caption { position: absolute; left: 10px; right: 10px; bottom: 7px; color: #1e293b; font-size: 11px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 
-    .shape-polaroid .card-media-shell {
-      background: #faf8f5;
-      border-radius: 10px;
-      padding: 8px 8px 34px 8px;
-      box-shadow: 0 22px 45px -10px rgba(0, 0, 0, 0.72);
-    }
-    .shape-polaroid .card-media-shell img,
-    .shape-polaroid .card-media-shell video {
-      border-radius: 4px;
-    }
-    .polaroid-caption {
-      position: absolute;
-      left: 10px;
-      right: 10px;
-      bottom: 7px;
-      color: #1e293b;
-      font-size: 11px;
-      font-weight: 600;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
-    }
+    .frame-neon.shape-rounded .card-media-shell, .frame-neon.shape-circle .card-media-shell { border: 1.5px solid rgba(var(--accent-rgb), 0.55); box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.85), 0 0 28px -8px rgba(var(--accent-rgb), 0.55); }
+    .frame-neon.shape-hexagon, .frame-neon.shape-diamond, .frame-neon.shape-heart { filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.65)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.75)); }
+    .frame-glass.shape-rounded .card-media-shell, .frame-glass.shape-circle .card-media-shell { border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.75); }
+    .frame-glass.shape-hexagon, .frame-glass.shape-diamond, .frame-glass.shape-heart { filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.7)); }
+    .frame-frameless .card-media-shell { border: none; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7); }
 
-    /* Frame Styles */
-    .frame-neon.shape-rounded .card-media-shell,
-    .frame-neon.shape-circle .card-media-shell {
-      border: 1.5px solid rgba(var(--accent-rgb), 0.55);
-      box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.85), 0 0 28px -8px rgba(var(--accent-rgb), 0.55);
-    }
-    .frame-neon.shape-hexagon,
-    .frame-neon.shape-diamond,
-    .frame-neon.shape-heart {
-      filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.65)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.75));
-    }
+    .video-play-orb { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
 
-    .frame-glass.shape-rounded .card-media-shell,
-    .frame-glass.shape-circle .card-media-shell {
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.75);
-    }
-    .frame-glass.shape-hexagon,
-    .frame-glass.shape-diamond,
-    .frame-glass.shape-heart {
-      filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.7));
-    }
-
-    .frame-frameless .card-media-shell {
-      border: none;
-      box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
-    }
-
-    .video-play-orb {
-      background: rgba(15, 23, 42, 0.42);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--accent-rgb), 0.28);
-      transition: transform 0.25s ease, opacity 0.25s ease;
-    }
-    .spatial-card.is-previewing .video-play-orb {
-      opacity: 0.45;
-      transform: scale(0.82);
-    }
-
-    /* =========================================================================
-       SLIDESHOW / STORY MODE (A3 + B7 KIOSK)
-       ========================================================================= */
-    #slideshowStage {
-      position: fixed;
-      inset: 0;
-      z-index: 8;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      touch-action: pan-y;
-    }
+    /* Slideshow & True Fullscreen Mode */
+    #slideshowStage { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: center; touch-action: pan-y; }
     #slideshowStage.active { display: flex; }
 
-    #slideMediaContainer img,
-    #slideMediaContainer video {
-      max-width: min(94vw, 1080px);
-      max-height: 70dvh;
-      border-radius: 22px;
-      object-fit: contain;
-      box-shadow: 0 30px 90px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.14);
-      animation: slideFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
+    .media-pin-frame { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: min(94vw, 1080px); max-height: 68dvh; }
+    .media-pin-frame img, .media-pin-frame video { max-width: min(94vw, 1080px); max-height: 68dvh; border-radius: 22px; object-fit: contain; display: block; box-shadow: 0 30px 90px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.14); animation: slideFadeIn 0.3s ease; }
 
-    body.kiosk-active #slideMediaContainer img,
-    body.kiosk-active #slideMediaContainer video {
-      max-width: 98vw;
-      max-height: 92dvh;
-      border-radius: 14px;
+    /* True Fullscreen Photo Mode in Slideshow */
+    body.slide-fs #slideshowStage { background: #000000; z-index: 55; }
+    body.slide-fs #mainHeader,
+    body.slide-fs #bottomHud,
+    body.slide-fs #slideControlBar,
+    body.slide-fs #slideProgressWrap { opacity: 0 !important; pointer-events: none !important; }
+    body.slide-fs #slidePrevBtn, body.slide-fs #slideNextBtn { opacity: 0.5; }
+    body.slide-fs .media-pin-frame { max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; }
+    body.slide-fs .media-pin-frame img, body.slide-fs .media-pin-frame video {
+      max-width: 100vw; max-height: 100dvh; width: 100%; height: 100%; border-radius: 0; box-shadow: none;
     }
+    body.slide-fs.fs-fill .media-pin-frame img, body.slide-fs.fs-fill .media-pin-frame video { object-fit: cover; }
+    body.slide-fs.fs-hud-hidden #fsOverlayBar,
+    body.slide-fs.fs-hud-hidden #slidePrevBtn,
+    body.slide-fs.fs-hud-hidden #slideNextBtn { opacity: 0 !important; pointer-events: none !important; }
 
+    /* Kiosk Mode */
     body.kiosk-active #mainHeader,
     body.kiosk-active #bottomHud,
     body.kiosk-active #slideControlBar,
-    body.kiosk-active #slideProgressWrap {
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
+    body.kiosk-active #slideProgressWrap { opacity: 0 !important; pointer-events: none !important; }
+    body.kiosk-active .media-pin-frame, body.kiosk-active .media-pin-frame img, body.kiosk-active .media-pin-frame video { max-width: 98vw; max-height: 94dvh; border-radius: 14px; }
 
-    @keyframes slideFadeIn {
-      from { opacity: 0; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
-    }
+    @keyframes slideFadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
 
-    /* =========================================================================
-       GRID VIEW MODE (A3)
-       ========================================================================= */
-    #gridStage {
-      position: fixed;
-      inset: 0;
-      z-index: 8;
-      display: none;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 132px 14px 96px;
+    /* Circular Avatar People Tag Pin on Photos */
+    .photo-tag-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 3px;
+      border-radius: 9999px;
+      background: rgba(5, 8, 18, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 14px rgba(var(--accent-rgb), 0.35);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease;
+      z-index: 12;
     }
+    .photo-tag-pin:hover { transform: translate(-50%, -50%) scale(1.06); background: rgba(15, 23, 42, 0.92); border-color: var(--accent); }
+    .pins-hidden .photo-tag-pin { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.85); }
+
+    /* Grid View */
+    #gridStage { position: fixed; inset: 0; z-index: 8; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 132px 14px 96px; }
     #gridStage.active { display: block; }
 
-    /* =========================================================================
-       LIGHTBOX VIEWER
-       ========================================================================= */
+    /* Lightbox */
     #lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: rgba(3, 5, 11, 0.88);
-      backdrop-filter: blur(28px) saturate(140%);
-      -webkit-backdrop-filter: blur(28px) saturate(140%);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      touch-action: none;
+      position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(3, 5, 11, 0.9); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease; touch-action: none;
     }
     #lightbox.open { opacity: 1; pointer-events: auto; }
-    #lightboxContentWrap {
-      transform: scale(0.9) translateY(14px);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    #lightbox.open #lightboxContentWrap { transform: scale(1) translateY(0); }
-    #lightboxMediaBox img,
-    #lightboxMediaBox video {
-      max-width: min(92vw, 960px);
-      max-height: 72dvh;
-      border-radius: 22px;
-      object-fit: contain;
-      box-shadow: 0 30px 90px -15px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.14);
-    }
+    #lightboxMediaBox .media-pin-frame { max-width: min(92vw, 960px); max-height: 70dvh; }
+    #lightboxMediaBox .media-pin-frame img, #lightboxMediaBox .media-pin-frame video { max-width: min(92vw, 960px); max-height: 70dvh; }
 
-    /* Music Equalizer Bars */
-    @keyframes eqBar {
-      0%, 100% { height: 4px; }
-      50% { height: 13px; }
-    }
-    .eq-bar {
-      width: 2.5px;
-      border-radius: 2px;
-      background: var(--accent);
-      height: 5px;
-    }
+    @keyframes eqBar { 0%, 100% { height: 4px; } 50% { height: 13px; } }
+    .eq-bar { width: 2.5px; border-radius: 2px; background: var(--accent); height: 5px; }
     .music-playing .eq-bar-1 { animation: eqBar 0.7s ease-in-out infinite; }
     .music-playing .eq-bar-2 { animation: eqBar 0.55s ease-in-out 0.15s infinite; }
     .music-playing .eq-bar-3 { animation: eqBar 0.8s ease-in-out 0.3s infinite; }
 
-    @keyframes heartPop {
-      0% { transform: scale(1); }
-      45% { transform: scale(1.38); }
-      100% { transform: scale(1); }
-    }
+    @keyframes heartPop { 0% { transform: scale(1); } 45% { transform: scale(1.38); } 100% { transform: scale(1); } }
     .heart-pop { animation: heartPop 0.32s ease; }
-
-    .hint-pill { transition: opacity 0.5s ease, transform 0.5s ease; }
-    .hint-pill.faded { opacity: 0; transform: translateY(10px); pointer-events: none; }
   </style>
 </head>
 <body class="theme-space">
-  <!-- Background Layers -->
   <div class="space-backdrop"></div>
   <div class="star-dots"></div>
   <div id="customBgLayer" class="hidden">
@@ -453,49 +223,32 @@
     <div id="customBgDim"></div>
   </div>
   <div class="vignette-overlay"></div>
-
-  <!-- Background Audio Element (B1) -->
   <audio id="bgMusicAudio" loop preload="none"></audio>
 
   <!-- FIXED HERO TOP BAR -->
   <header id="mainHeader" class="fixed top-0 inset-x-0 z-30 px-3 pt-2.5 sm:pt-3.5 pointer-events-none transition-opacity duration-300"
           style="padding-top: max(0.65rem, env(safe-area-inset-top));">
-    <div class="max-w-2xl mx-auto space-y-2 pointer-events-auto">
+    <div class="max-w-2xl mx-auto pointer-events-auto">
       <div class="hero-glass rounded-[24px] px-3 py-2">
         <div class="flex items-center justify-between gap-2">
-          <!-- Owner Identity -->
           <div class="flex items-center gap-2.5 min-w-0">
-            <img id="ownerAvatar"
-                 src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80"
-                 alt="Avatar"
-                 class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover avatar-neon shrink-0" />
+            <img id="ownerAvatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80" alt="Avatar" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover avatar-neon shrink-0" />
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <h1 id="ownerName" class="text-sm font-bold text-white truncate leading-tight">บอส</h1>
                 <span id="demoPill" class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-400/35 shrink-0">DEMO</span>
               </div>
-              <p id="ownerBio" class="text-[11px] text-slate-300/80 truncate">3D Spatial Memory Gallery</p>
+              <p id="ownerBio" class="text-[11px] text-slate-300/80 truncate">3D Spatial & Slideshow Gallery</p>
             </div>
           </div>
 
-          <!-- View Mode Switcher (A3: 3D / Slideshow / Grid) -->
           <nav class="flex items-center gap-1 p-1 rounded-full bg-black/40 border border-white/10 shrink-0" aria-label="สลับโหมดแสดงผล">
-            <button type="button" data-view="spatial"
-                    class="view-pill active px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมด 3D อวกาศ">
-              🌌 3D
-            </button>
-            <button type="button" data-view="slideshow"
-                    class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมดรูปสไลด์">
-              🎞️ สไลด์
-            </button>
-            <button type="button" data-view="grid"
-                    class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer" title="โหมดตาราง">
-              ⊞ ตาราง
-            </button>
+            <button type="button" data-view="spatial" class="view-pill active px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">🌌 3D</button>
+            <button type="button" data-view="slideshow" class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">🎞️ สไลด์</button>
+            <button type="button" data-view="grid" class="view-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer">⊞ ตาราง</button>
           </nav>
         </div>
 
-        <!-- Secondary Row: Media Type Filter + Album Collection Tags (B3) -->
         <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div class="flex items-center gap-1 shrink-0">
             <button type="button" data-cat="all" class="filter-pill active px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-transparent cursor-pointer">ทั้งหมด</button>
@@ -508,169 +261,154 @@
     </div>
   </header>
 
-  <!-- VIEW 1: INFINITE 3D SPATIAL CANVAS -->
-  <main id="spatialStage" aria-label="แกลเลอรี 3 มิติอิสระ"></main>
+  <!-- VIEW 1: 3D SPATIAL CANVAS (CONTINUOUS SMOOTH DRIFT — ZERO WOBBLE!) -->
+  <main id="spatialStage" aria-label="แกลเลอรี 3 มิติเลื่อนไหลอิสระ"></main>
 
-  <!-- VIEW 2: SLIDESHOW / STORY MODE (A3 + B7) -->
+  <!-- VIEW 2: SLIDESHOW + TRUE FULLSCREEN MODE -->
   <section id="slideshowStage" aria-label="โหมดสไลด์โชว์">
-    <!-- Segmented Story Progress Bar -->
     <div id="slideProgressWrap" class="fixed top-[116px] sm:top-[122px] inset-x-0 z-20 px-4 max-w-2xl mx-auto flex gap-1 transition-opacity duration-300"></div>
 
-    <!-- Prev / Next Arrows -->
-    <button id="slidePrevBtn" type="button"
-            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
-            aria-label="ภาพก่อนหน้า">
+    <!-- True Fullscreen Floating Overlay Bar (Only visible in slide-fs mode) -->
+    <div id="fsOverlayBar" class="hidden fixed top-4 inset-x-4 z-30 flex items-center justify-between gap-2 transition-opacity duration-300"
+         style="padding-top: env(safe-area-inset-top);">
+      <span id="fsCounterText" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-white">1 / 1</span>
+      <div class="flex items-center gap-1.5">
+        <button id="fsFitToggleBtn" type="button" class="hero-glass px-3 py-1.5 rounded-full text-xs font-medium text-white cursor-pointer">↔ เต็มขอบ (Fill)</button>
+        <button id="fsTagsToggleBtn" type="button" class="hidden hero-glass px-3 py-1.5 rounded-full text-xs font-medium text-cyan-200 cursor-pointer">👤 แท็ก</button>
+        <button id="fsExitBtn" type="button" class="hero-glass px-3.5 py-1.5 rounded-full text-xs font-semibold text-white border border-white/25 cursor-pointer">✕ ออกเต็มจอ</button>
+      </div>
+    </div>
+
+    <button id="slidePrevBtn" type="button" class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ก่อนหน้า">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
     </button>
-    <button id="slideNextBtn" type="button"
-            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer"
-            aria-label="ภาพถัดไป">
+    <button id="slideNextBtn" type="button" class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ถัดไป">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
     </button>
 
-    <!-- Main Slide Content -->
-    <div id="slideMediaContainer" class="flex flex-col items-center justify-center px-4 w-full"></div>
+    <div id="slideMediaContainer" class="flex flex-col items-center justify-center w-full"></div>
 
-    <!-- Slide Caption + Controls Bar -->
-    <div id="slideControlBar" class="fixed bottom-16 sm:bottom-20 inset-x-0 z-20 px-4 transition-opacity duration-300">
-      <div class="max-w-xl mx-auto hero-glass rounded-2xl px-4 py-2.5 flex flex-col gap-2">
-        <div class="flex items-start justify-between gap-3">
+    <div id="slideControlBar" class="fixed bottom-16 sm:bottom-20 inset-x-0 z-20 px-3 sm:px-4 transition-opacity duration-300">
+      <div class="max-w-xl mx-auto hero-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p id="slideCaptionText" class="text-xs sm:text-sm font-medium text-white line-clamp-2"></p>
             <p id="slideMetaText" class="text-[11px] text-slate-400 mt-0.5"></p>
           </div>
           <span id="slideCounterBadge" class="text-[11px] font-mono text-cyan-300 shrink-0">1 / 1</span>
         </div>
-        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-white/10">
           <div class="flex items-center gap-1.5">
-            <button id="slideAutoPlayBtn" type="button"
-                    class="px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-400/20 border border-cyan-400/45 text-cyan-200 cursor-pointer transition">
-              ▶ เล่นอัตโนมัติ
-            </button>
-            <button id="slideSpeedBtn" type="button"
-                    class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/10 text-slate-200 cursor-pointer transition">
-              5วิ
-            </button>
+            <button id="slideAutoPlayBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-400/20 border border-cyan-400/45 text-cyan-200 cursor-pointer">▶ เล่นอัตโนมัติ</button>
+            <button id="slideSpeedBtn" type="button" class="px-2 py-1 rounded-full text-[11px] font-mono bg-white/10 text-slate-200 cursor-pointer">5วิ</button>
+            <button id="slideFullscreenBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/12 hover:bg-white/20 border border-white/20 text-white cursor-pointer">⛶ เต็มจอ</button>
           </div>
           <div class="flex items-center gap-1.5">
-            <button id="slideLikeBtn" type="button"
-                    class="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 flex items-center gap-1 cursor-pointer transition">
-              <span>❤️</span><span id="slideLikeCount">0</span>
-            </button>
-            <button id="slideDownloadBtn" type="button"
-                    class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 hover:bg-white/20 text-white cursor-pointer transition">
-              ⬇ ดาวน์โหลด
-            </button>
+            <button id="slideTagsToggleBtn" type="button" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 cursor-pointer">👤 <span id="slideTagsCount">0</span></button>
+            <button id="slideLikeBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 border border-rose-400/35 text-rose-200 flex items-center gap-1 cursor-pointer"><span>❤️</span><span id="slideLikeCount">0</span></button>
+            <button id="slideDownloadBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 hover:bg-white/20 text-white cursor-pointer">⬇</button>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- VIEW 3: GRID VIEW (A3) -->
+  <!-- VIEW 3: GRID VIEW -->
   <section id="gridStage" aria-label="มุมมองตาราง">
     <div id="gridCardsContainer" class="max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
   </section>
 
-  <!-- Kiosk Exit Floating Pill (B7) -->
-  <button id="exitKioskBtn" type="button"
-          class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hero-glass px-5 py-2.5 rounded-full text-xs font-semibold text-white border border-cyan-400/50 shadow-2xl cursor-pointer transition">
-    ✕ ออกจากโหมดกรอบรูปตั้งโต๊ะ
-  </button>
+  <button id="exitKioskBtn" type="button" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hero-glass px-5 py-2.5 rounded-full text-xs font-semibold text-white border border-cyan-400/50 shadow-2xl cursor-pointer">✕ ออกจากโหมดกรอบรูปตั้งโต๊ะ</button>
 
-  <!-- Loading Overlay -->
   <div id="loadingOverlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#04060c]/90 backdrop-blur-xl transition-opacity duration-400">
     <img src="icons/icon-192.png" alt="HoloFram" class="w-14 h-14 rounded-2xl mb-3 border border-cyan-400/40 animate-pulse" />
     <p class="text-xs text-slate-300 font-medium">กำลังเปิดแกลเลอรีความทรงจำ HoloFram...</p>
   </div>
 
-  <!-- Empty State -->
   <div id="emptyGalleryState" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
     <div class="hero-glass rounded-3xl p-6 max-w-xs pointer-events-auto">
       <p class="text-sm font-semibold text-white mb-1">ยังไม่มีรายการในหมวดหมู่นี้</p>
-      <p class="text-xs text-slate-400 mb-4">ลองเลือกดูหมวด "ทั้งหมด" เพื่อชมความทรงจำทั้งหมดในอัลบั้ม</p>
-      <button id="resetFilterBtn" type="button"
-              class="px-4 py-2 rounded-full text-xs font-semibold text-slate-950 cursor-pointer"
-              style="background: var(--accent);">
-        แสดงทั้งหมด
-      </button>
+      <button id="resetFilterBtn" type="button" class="mt-3 px-4 py-2 rounded-full text-xs font-semibold text-slate-950 cursor-pointer" style="background: var(--accent);">แสดงทั้งหมด</button>
     </div>
   </div>
 
-  <!-- BOTTOM FLOATING HUD -->
+  <!-- BOTTOM HUD -->
   <div id="bottomHud" class="fixed bottom-3.5 inset-x-0 z-30 px-3 sm:px-4 flex items-end justify-between gap-2 pointer-events-none transition-opacity duration-300"
        style="padding-bottom: max(0.35rem, env(safe-area-inset-bottom));">
-    <!-- Left Controls: Admin Shortcut + Music Toggle (B1) -->
     <div class="flex items-center gap-1.5 pointer-events-auto">
-      <a href="index.html"
-         class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition"
-         title="ตั้งค่าอัลบั้มของฉัน">
-        <img src="icons/icon-192.png" alt="" class="w-5 h-5 rounded-md" />
-        <span class="hidden sm:inline">ตั้งค่า</span>
+      <a href="index.html" class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition" title="ตั้งค่าอัลบั้ม">
+        <img src="icons/icon-192.png" alt="" class="w-5 h-5 rounded-md" /><span class="hidden sm:inline">ตั้งค่า</span>
       </a>
-      <button id="musicToggleBtn" type="button"
-              class="hidden hero-glass h-10 px-3 rounded-full flex items-center gap-2 text-[11px] font-medium text-white transition cursor-pointer"
-              title="เปิด/ปิดเพลงประกอบ">
-        <span class="flex items-end gap-0.5 h-3.5">
-          <span class="eq-bar eq-bar-1"></span>
-          <span class="eq-bar eq-bar-2"></span>
-          <span class="eq-bar eq-bar-3"></span>
-        </span>
+      <button id="musicToggleBtn" type="button" class="hidden hero-glass h-10 px-3 rounded-full flex items-center gap-2 text-[11px] font-medium text-white cursor-pointer">
+        <span class="flex items-end gap-0.5 h-3.5"><span class="eq-bar eq-bar-1"></span><span class="eq-bar eq-bar-2"></span><span class="eq-bar eq-bar-3"></span></span>
         <span id="musicToggleLabel" class="max-w-[90px] truncate">เปิดเพลง</span>
       </button>
     </div>
 
-    <!-- Center Gesture Hint (Spatial mode only) -->
-    <div id="gestureHint" class="hint-pill hidden sm:flex hero-glass px-3.5 py-2 rounded-full text-[11px] text-slate-200 items-center gap-2 text-center">
-      <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent);"></span>
-      <span>ลากปัด 4 ทิศทาง • แตะดูเต็มจอ</span>
-    </div>
-
-    <!-- Right Controls: Guestbook (B5) + Kiosk Frame (B7) + Recenter -->
     <div class="flex items-center gap-1.5 pointer-events-auto">
-      <button id="openGuestbookBtn" type="button"
-              class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 hover:text-white transition cursor-pointer"
-              title="สมุดเยี่ยมอวยพร">
-        <span>💬</span>
-        <span id="hudGuestbookCount" class="font-mono">0</span>
+      <button id="driftToggleBtn" type="button" class="hero-glass h-10 px-3 rounded-full flex items-center gap-1 text-[11px] font-medium text-cyan-200 cursor-pointer" title="หยุด/เล่นการเลื่อน 3D">
+        <span id="driftToggleLabel">⏸ เลื่อน 3D</span>
       </button>
-      <button id="kioskModeBtn" type="button"
-              class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 hover:text-white transition cursor-pointer"
-              title="เปิดโหมดกรอบรูปดิจิทัลตั้งโต๊ะ (กันจอดับ)">
-        <span>🖼️</span>
-        <span class="hidden md:inline">กรอบรูป</span>
+      <button id="openGuestbookBtn" type="button" class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 cursor-pointer" title="สมุดเยี่ยม">
+        <span>💬</span><span id="hudGuestbookCount" class="font-mono">0</span>
       </button>
-      <button id="recenterBtn" type="button"
-              class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-200 hover:text-white active:scale-95 transition cursor-pointer"
-              title="กลับจุดศูนย์กลาง">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0a6.364 6.364 0 11-12.728 0 6.364 6.364 0 0112.728 0z" />
-        </svg>
+      <button id="kioskModeBtn" type="button" class="hero-glass h-10 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-slate-100 cursor-pointer" title="โหมดกรอบรูปดิจิทัล">
+        <span>🖼️</span><span class="hidden md:inline">กรอบรูป</span>
+      </button>
+      <button id="recenterBtn" type="button" class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-200 cursor-pointer" title="กลับศูนย์กลาง">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0a6.364 6.364 0 11-12.728 0 6.364 6.364 0 0112.728 0z" /></svg>
       </button>
     </div>
   </div>
 
-  <!-- PRIVACY PIN LOCK OVERLAY (B2) -->
-  <div id="pinLockModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl">
-    <div class="hero-glass w-full max-w-xs rounded-3xl p-6 text-center">
-      <div class="w-12 h-12 mx-auto rounded-2xl bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-2xl mb-3">🔒</div>
-      <h2 class="text-base font-bold text-white">อัลบั้มนี้ล็อกด้วยรหัส PIN</h2>
-      <p id="pinOwnerHint" class="text-xs text-slate-400 mt-1 mb-4">กรุณากรอกรหัส 4-6 หลักเพื่อปลดล็อก</p>
-      <form id="pinUnlockForm" class="space-y-3">
-        <input id="pinUnlockInput" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required
-               placeholder="••••"
-               class="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/20 text-center text-xl font-mono tracking-[0.4em] text-white focus:outline-none focus:border-cyan-400" />
-        <p id="pinErrorMsg" class="hidden text-xs text-rose-400"></p>
-        <button id="pinUnlockBtn" type="submit"
-                class="w-full py-3 rounded-2xl text-sm font-semibold text-slate-950 cursor-pointer"
-                style="background: linear-gradient(135deg, var(--accent), #818cf8);">
-          ปลดล็อกอัลบั้ม
-        </button>
+  <!-- TAGGED PERSON ACTION CARD MODAL (Facebook / HoloFram / Quick Ping) -->
+  <div id="personCardModal" class="hidden fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md">
+    <div class="hero-glass w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="personCardAvatarBox" class="shrink-0"></div>
+          <div class="min-w-0">
+            <h3 id="personCardName" class="text-base font-bold text-white truncate">ชื่อคนในรูป</h3>
+            <p id="personCardSub" class="text-[11px] text-slate-400 truncate">ถูกแท็กในรูปภาพนี้</p>
+          </div>
+        </div>
+        <button id="closePersonCardBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white shrink-0 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Direct Action Buttons (Facebook / Messenger / IG / LINE / HoloFram) -->
+      <div id="personCardActions" class="space-y-2"></div>
+
+      <!-- Quick Ping Form (Works even for visitors without DarkChat!) -->
+      <form id="personPingForm" class="space-y-2 pt-3 border-t border-white/10">
+        <p class="text-[11px] text-cyan-200 font-medium">✉️ ส่งข้อความทักหาคนนี้ (ไม่ต้องล็อกอิน)</p>
+        <input id="pingSenderInput" type="text" required maxlength="60" placeholder="ชื่อของคุณ..."
+               class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+        <div class="flex gap-2">
+          <input id="pingMsgInput" type="text" required maxlength="300" placeholder="พิมพ์ข้อความทักทาย..."
+                 class="flex-1 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+          <button id="pingSubmitBtn" type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 shrink-0 cursor-pointer" style="background: var(--accent);">ส่ง</button>
+        </div>
+        <p id="pingStatusMsg" class="hidden text-xs text-emerald-300"></p>
       </form>
     </div>
   </div>
 
-  <!-- GUESTBOOK DRAWER (B5) -->
+  <!-- PRIVACY PIN LOCK OVERLAY -->
+  <div id="pinLockModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl">
+    <div class="hero-glass w-full max-w-xs rounded-3xl p-6 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-2xl mb-3">🔒</div>
+      <h2 class="text-base font-bold text-white">อัลบั้มนี้ล็อกด้วยรหัส PIN</h2>
+      <p id="pinOwnerHint" class="text-xs text-slate-400 mt-1 mb-4">กรุณากรอกรหัส 4-6 หลัก</p>
+      <form id="pinUnlockForm" class="space-y-3">
+        <input id="pinUnlockInput" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required placeholder="••••"
+               class="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/20 text-center text-xl font-mono tracking-[0.4em] text-white focus:outline-none focus:border-cyan-400" />
+        <p id="pinErrorMsg" class="hidden text-xs text-rose-400"></p>
+        <button id="pinUnlockBtn" type="submit" class="w-full py-3 rounded-2xl text-sm font-semibold text-slate-950 cursor-pointer" style="background: linear-gradient(135deg, var(--accent), #818cf8);">ปลดล็อกอัลบั้ม</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- GUESTBOOK DRAWER -->
   <div id="guestbookDrawer" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4">
     <div class="hero-glass w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[82dvh] flex flex-col">
       <div class="flex items-center justify-between mb-3">
@@ -678,18 +416,14 @@
           <h3 class="text-base font-bold text-white">💬 สมุดเยี่ยม & คำอวยพร</h3>
           <p class="text-[11px] text-slate-400">ฝากข้อความน่ารักๆ ให้เจ้าของกรอบรูปนี้ได้เลย</p>
         </div>
-        <button id="closeGuestbookBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+        <button id="closeGuestbookBtn" type="button" class="w-9 h-9 rounded-full bg-white/10 text-white cursor-pointer">✕</button>
       </div>
       <div id="guestbookMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 mb-4 min-h-[120px]"></div>
       <form id="guestbookForm" class="space-y-2 pt-3 border-t border-white/10">
-        <input id="gbAuthorInput" type="text" required maxlength="60" placeholder="ชื่อของคุณ (เช่น เพื่อนบอส, แม่)"
-               class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+        <input id="gbAuthorInput" type="text" required maxlength="60" placeholder="ชื่อของคุณ" class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none" />
         <div class="flex gap-2">
-          <input id="gbMessageInput" type="text" required maxlength="300" placeholder="เขียนข้อความอวยพรหรือความรู้สึก..."
-                 class="flex-1 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
-          <button id="gbSubmitBtn" type="submit"
-                  class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 shrink-0 cursor-pointer"
-                  style="background: var(--accent);">ส่ง</button>
+          <input id="gbMessageInput" type="text" required maxlength="300" placeholder="เขียนข้อความอวยพร..." class="flex-1 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none" />
+          <button id="gbSubmitBtn" type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 shrink-0 cursor-pointer" style="background: var(--accent);">ส่ง</button>
         </div>
       </form>
     </div>
@@ -697,37 +431,26 @@
 
   <!-- FULLSCREEN LIGHTBOX VIEWER -->
   <div id="lightbox" role="dialog" aria-modal="true" aria-label="ดูสื่อเต็มจอ">
-    <div class="fixed top-0 inset-x-0 z-20 px-4 pt-4 pb-3 flex items-center justify-between gap-3"
-         style="padding-top: max(1rem, env(safe-area-inset-top));">
+    <div class="fixed top-0 inset-x-0 z-20 px-4 pt-4 pb-3 flex items-center justify-between gap-2" style="padding-top: max(1rem, env(safe-area-inset-top));">
       <span id="lightboxCounter" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-slate-200">1 / 1</span>
-      <div class="flex items-center gap-2">
-        <button id="lightboxLikeBtn" type="button"
-                class="hero-glass px-3.5 py-2 rounded-full text-xs font-semibold text-rose-200 hover:bg-rose-500/20 flex items-center gap-1.5 transition cursor-pointer">
-          <span>❤️</span><span id="lightboxLikeCount">0</span>
-        </button>
-        <button id="lightboxDownloadBtn" type="button"
-                class="hero-glass px-3.5 py-2 rounded-full text-xs font-medium text-white hover:bg-white/15 flex items-center gap-1.5 transition cursor-pointer">
-          <span>⬇ ดาวน์โหลด</span>
-        </button>
-        <button id="lightboxCloseBtn" type="button"
-                class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ปิด">
-          ✕
-        </button>
+      <div class="flex items-center gap-1.5">
+        <button id="lightboxTagsToggleBtn" type="button" class="hidden hero-glass px-3 py-2 rounded-full text-xs font-semibold text-cyan-200 cursor-pointer">👤 <span id="lightboxTagsCount">0</span></button>
+        <button id="lightboxLikeBtn" type="button" class="hero-glass px-3 py-2 rounded-full text-xs font-semibold text-rose-200 flex items-center gap-1 cursor-pointer"><span>❤️</span><span id="lightboxLikeCount">0</span></button>
+        <button id="lightboxDownloadBtn" type="button" class="hero-glass px-3 py-2 rounded-full text-xs font-medium text-white cursor-pointer">⬇</button>
+        <button id="lightboxCloseBtn" type="button" class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer">✕</button>
       </div>
     </div>
 
-    <button id="lightboxPrevBtn" type="button"
-            class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ก่อนหน้า">
+    <button id="lightboxPrevBtn" type="button" class="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
     </button>
-    <button id="lightboxNextBtn" type="button"
-            class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer" aria-label="ถัดไป">
+    <button id="lightboxNextBtn" type="button" class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
     </button>
 
     <div id="lightboxContentWrap" class="flex flex-col items-center justify-center px-4 w-full">
       <div id="lightboxMediaBox" class="flex items-center justify-center"></div>
-      <div id="lightboxCaptionBar" class="mt-4 max-w-lg text-center px-4">
+      <div class="mt-4 max-w-lg text-center px-4">
         <p id="lightboxCaption" class="text-sm sm:text-base text-white font-medium leading-relaxed"></p>
         <p id="lightboxDate" class="text-[11px] text-slate-400 mt-1"></p>
       </div>
@@ -744,52 +467,48 @@
     });
 
     const DEFAULT_SETTINGS = {
-      bg_mode: 'space',
-      bg_url: '',
-      bg_dim: 45,
-      bg_blur: 4,
-      card_shape: 'rounded',
-      frame_style: 'neon',
-      default_view: 'spatial',
-      slideshow_interval: 5,
-      music_url: '',
-      music_title: '',
-      pin_enabled: false,
-      guestbook_enabled: true,
-      reactions_enabled: true,
+      bg_mode: 'space', bg_url: '', bg_dim: 45, bg_blur: 4,
+      card_shape: 'rounded', frame_style: 'neon',
+      default_view: 'spatial', slideshow_interval: 5,
+      drift_mode: 'left', drift_speed: 'normal',
+      music_url: '', music_title: '',
+      pin_enabled: false, guestbook_enabled: true, reactions_enabled: true,
     };
 
     const DEMO_PROFILE = {
-      id: 'demo-boss',
-      username: 'boss',
-      display_name: 'บอส',
-      bio: 'Infinite 3D & Slideshow Memory Album • โหมดตัวอย่าง',
+      id: 'demo-boss', username: 'boss', display_name: 'บอส',
+      bio: 'Infinite 3D Flow & Fullscreen Slideshow • โหมดตัวอย่าง',
       avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=85',
       accent_color: '#22d3ee',
-      gallery_settings: { ...DEFAULT_SETTINGS, card_shape: 'mixed' },
+      gallery_settings: { ...DEFAULT_SETTINGS, card_shape: 'mixed', drift_mode: 'left', drift_speed: 'normal' },
     };
 
     const DEMO_MEDIA = [
-      { id: 'd1', file_type: 'image', album_tag: 'โตเกียว', is_pinned: true, likes_count: 24, aspect: 'portrait', caption: 'แสงไฟนีออนกลางโตเกียวยามค่ำคืน', created_at: '2026-12-18T19:30:00Z', file_url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd2', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 19, aspect: 'landscape', caption: 'หมอกยามเช้าเหนือทะเลสาบและขุนเขา', created_at: '2026-12-16T06:45:00Z', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd3', file_type: 'video', album_tag: 'ธรรมชาติ', likes_count: 15, aspect: 'landscape', duration: '0:05', caption: 'วิดีโอโมเมนต์ธรรมชาติ — แตะเพื่อดูเต็มจอพร้อมเสียง', created_at: '2026-12-15T14:20:00Z', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', poster: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80' },
-      { id: 'd4', file_type: 'image', album_tag: 'คาเฟ่', likes_count: 12, aspect: 'square', caption: 'กาแฟดริปแก้วโปรดในวันฝนพรำ', created_at: '2026-12-14T09:15:00Z', file_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd5', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 31, aspect: 'tall', caption: 'ทางช้างเผือกคืนฟ้าเปิดบนยอดดอย', created_at: '2026-12-12T23:10:00Z', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd6', file_type: 'image', album_tag: 'ทะเล', likes_count: 18, aspect: 'portrait', caption: 'เงาสะท้อนแสงอาทิตย์ตกริมทะเล', created_at: '2026-12-10T17:50:00Z', file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd7', file_type: 'video', album_tag: 'ทะเล', likes_count: 11, aspect: 'landscape', duration: '0:12', caption: 'คลื่นทะเลและแสงแดดอุ่นๆ ช่วงบ่าย', created_at: '2026-12-08T16:10:00Z', file_url: 'https://www.w3schools.com/html/mov_bbb.mp4', poster: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=800&q=80' },
-      { id: 'd8', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 9, aspect: 'landscape', caption: 'ถนนสายโรแมนติกท่ามกลางใบไม้เปลี่ยนสี', created_at: '2026-12-06T15:00:00Z', file_url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=85' },
-      { id: 'd9', file_type: 'image', album_tag: 'โตเกียว', likes_count: 14, aspect: 'square', caption: 'มุมถ่ายภาพสถาปัตยกรรมแสงเงา', created_at: '2026-12-04T11:40:00Z', file_url: 'https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd10', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 20, aspect: 'portrait', caption: 'ทริปเดินป่ากับแสงแดดลอดผ่านทิวสน', created_at: '2026-12-02T08:30:00Z', file_url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd11', file_type: 'image', album_tag: 'โตเกียว', likes_count: 27, aspect: 'tall', caption: 'โคมไฟเมืองเก่าในคืนฤดูหนาว', created_at: '2026-11-28T20:15:00Z', file_url: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=85' },
-      { id: 'd12', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 16, aspect: 'landscape', caption: 'คืนแคมป์ปิ้งใต้แสงดาวและกองไฟ', created_at: '2026-11-25T21:00:00Z', file_url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1000&q=85' },
+      {
+        id: 'd1', file_type: 'image', album_tag: 'โตเกียว', is_pinned: true, likes_count: 24, aspect: 'portrait',
+        caption: 'แสงไฟนีออนกลางโตเกียวยามค่ำคืน', created_at: '2026-12-18T19:30:00Z',
+        file_url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1000&q=85',
+        people_tags: [
+          { id: 'pt1', name: 'น้องมิว', avatar_url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80', x: 36, y: 46, social_url: 'https://www.facebook.com', social_type: 'facebook', holofram_username: '' },
+          { id: 'pt2', name: 'พี่ก้อง', avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80', x: 68, y: 58, social_url: 'https://m.me', social_type: 'messenger', holofram_username: '' },
+        ],
+      },
+      { id: 'd2', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 19, aspect: 'landscape', caption: 'หมอกยามเช้าเหนือทะเลสาบและขุนเขา', created_at: '2026-12-16T06:45:00Z', file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1100&q=85', people_tags: [] },
+      { id: 'd3', file_type: 'video', album_tag: 'ธรรมชาติ', likes_count: 15, aspect: 'landscape', caption: 'วิดีโอโมเมนต์ธรรมชาติ — แตะเพื่อดูเต็มจอพร้อมเสียง', created_at: '2026-12-15T14:20:00Z', file_url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', poster: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80', people_tags: [] },
+      { id: 'd4', file_type: 'image', album_tag: 'คาเฟ่', likes_count: 12, aspect: 'square', caption: 'กาแฟดริปแก้วโปรดในวันฝนพรำ', created_at: '2026-12-14T09:15:00Z', file_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1000&q=85', people_tags: [] },
+      { id: 'd5', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 31, aspect: 'tall', caption: 'ทางช้างเผือกคืนฟ้าเปิดบนยอดดอย', created_at: '2026-12-12T23:10:00Z', file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=85', people_tags: [] },
+      { id: 'd6', file_type: 'image', album_tag: 'ทะเล', likes_count: 18, aspect: 'portrait', caption: 'เงาสะท้อนแสงอาทิตย์ตกริมทะเล', created_at: '2026-12-10T17:50:00Z', file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=85', people_tags: [] },
+      { id: 'd7', file_type: 'video', album_tag: 'ทะเล', likes_count: 11, aspect: 'landscape', caption: 'คลื่นทะเลและแสงแดดอุ่นๆ ช่วงบ่าย', created_at: '2026-12-08T16:10:00Z', file_url: 'https://www.w3schools.com/html/mov_bbb.mp4', poster: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=800&q=80', people_tags: [] },
+      { id: 'd8', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 9, aspect: 'landscape', caption: 'ถนนสายโรแมนติกท่ามกลางใบไม้เปลี่ยนสี', created_at: '2026-12-06T15:00:00Z', file_url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1100&q=85', people_tags: [] },
+      { id: 'd9', file_type: 'image', album_tag: 'โตเกียว', likes_count: 14, aspect: 'square', caption: 'มุมถ่ายภาพสถาปัตยกรรมแสงเงา', created_at: '2026-12-04T11:40:00Z', file_url: 'https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=1000&q=85', people_tags: [] },
+      { id: 'd10', file_type: 'image', album_tag: 'ธรรมชาติ', likes_count: 20, aspect: 'portrait', caption: 'ทริปเดินป่ากับแสงแดดลอดผ่านทิวสน', created_at: '2026-12-02T08:30:00Z', file_url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1000&q=85', people_tags: [] },
     ];
 
     const DEMO_GUESTBOOK = [
-      { id: 'dgb1', author_name: 'น้องมิว', message: 'กรอบรูป 3 มิติสวยมากเลย กดดูโหมดสไลด์ก็ลื่นสุดๆ ✨', created_at: '2026-12-20T10:00:00Z' },
-      { id: 'dgb2', author_name: 'ทีมเพื่อนสนิท', message: 'ทริปโตเกียวกับภูเขาภาพคมชัดมากครับ!', created_at: '2026-12-19T14:30:00Z' },
+      { id: 'dgb1', author_name: 'น้องมิว', message: 'กรอบรูป 3 มิติเลื่อนไหลลื่นมากเลย สไลด์เต็มจอก็ชัดสุดๆ ✨', created_at: '2026-12-20T10:00:00Z' },
     ];
 
-    // App State
+    // State
     let activeProfile = { ...DEMO_PROFILE };
     let settings = { ...DEFAULT_SETTINGS };
     let isDemoAlbum = true;
@@ -798,30 +517,35 @@
     let guestbookList = [];
     let currentCategory = 'all';
     let currentAlbumTag = '';
-    let currentView = 'spatial'; // 'spatial' | 'slideshow' | 'grid'
+    let currentView = 'spatial';
     let currentLightboxIndex = -1;
+    let showPeoplePins = true;
+    let activeTaggedPerson = null;
+    let activeTaggedMediaId = null;
 
-    // Slideshow State
+    // Slideshow & True Fullscreen State
     let slideIndex = 0;
     let slideAutoPlaying = false;
     let slideIntervalSec = 5;
     let slideTimerId = null;
     let slideProgressStart = 0;
     let slideProgressRaf = null;
+    let isSlideFullscreen = false;
+    let isSlideFsFill = false;
     let isKioskMode = false;
     let wakeLockSentinel = null;
 
-    // Spatial Physics State
+    // 3D Spatial Continuous Drift Physics (NO WOBBLING!)
     const stage = document.getElementById('spatialStage');
     let cards = [];
     let worldW = 1600, worldH = 1600;
     let camX = 0, camY = 0, velX = 0, velY = 0;
     let targetCamX = null, targetCamY = null;
     let zoomScale = 1;
+    let driftEnabled = true;
     let isPointerDown = false, activePointerId = null;
     let lastPointerX = 0, lastPointerY = 0, downX = 0, downY = 0, dragDistance = 0;
-    let hasDraggedOnce = false;
-    let lastFrameTime = performance.now(), idleTime = 0, rafId = null;
+    let lastFrameTime = performance.now(), rafId = null;
     const activePointers = new Map();
     let initialPinchDist = null, initialPinchZoom = 1;
 
@@ -838,8 +562,7 @@
       const clean = (hex || '#22d3ee').replace('#', '');
       const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
       const num = parseInt(full, 16);
-      if (Number.isNaN(num)) return '34, 211, 238';
-      return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+      return Number.isNaN(num) ? '34, 211, 238' : `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
     }
 
     function escapeHtml(str) {
@@ -852,6 +575,14 @@
       return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
     }
 
+    function getAvatarCircleHtml(name, avatarUrl, sizeClass = 'w-6 h-6') {
+      if (avatarUrl) {
+        return `<img src="${escapeHtml(avatarUrl)}" alt="" class="${sizeClass} rounded-full object-cover shrink-0 border border-white/50" />`;
+      }
+      const ch = escapeHtml((name || '?').trim().slice(0, 1).toUpperCase());
+      return `<span class="${sizeClass} rounded-full shrink-0 inline-flex items-center justify-center text-[10px] font-bold text-slate-950 bg-cyan-300 border border-white/60">${ch}</span>`;
+    }
+
     function resolveShapeForIndex(idx) {
       const shape = settings.card_shape || 'rounded';
       if (shape !== 'mixed') return shape;
@@ -859,14 +590,37 @@
       return cycle[idx % cycle.length];
     }
 
+    function getDriftVelocityVector() {
+      if (!driftEnabled || settings.drift_speed === 'off') return { vx: 0, vy: 0 };
+      const speedMap = { slow: 0.45, normal: 1.05, fast: 1.95 };
+      const mag = speedMap[settings.drift_speed || 'normal'] ?? 1.05;
+      const mode = settings.drift_mode || 'left';
+      if (mode === 'up') return { vx: 0, vy: -mag };
+      if (mode === 'diagonal') return { vx: -mag * 0.85, vy: -mag * 0.52 };
+      return { vx: -mag, vy: 0 }; // smooth continuous left glide
+    }
+
+    function updateDriftToggleUI() {
+      const active = driftEnabled && settings.drift_speed !== 'off';
+      document.getElementById('driftToggleLabel').textContent = active ? '⏸ เลื่อน 3D' : '▶ เลื่อน 3D';
+    }
+
+    document.getElementById('driftToggleBtn').addEventListener('click', () => {
+      if (settings.drift_speed === 'off') settings.drift_speed = 'normal';
+      driftEnabled = !driftEnabled;
+      updateDriftToggleUI();
+    });
+
     // =========================================================================
-    // APPLY PROFILE + THEME + BACKGROUND + MUSIC (A2, B1, B5)
+    // APPLY PROFILE + THEME + BACKGROUND + MUSIC
     // =========================================================================
     function applyProfileAndTheme(profile, isDemo) {
       activeProfile = profile;
       isDemoAlbum = isDemo;
       settings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
       slideIntervalSec = Number(settings.slideshow_interval || 5);
+      driftEnabled = settings.drift_speed !== 'off';
+      updateDriftToggleUI();
       document.getElementById('slideSpeedBtn').textContent = `${slideIntervalSec}วิ`;
 
       const accent = /^#[0-9A-Fa-f]{6}$/.test(profile.accent_color || '') ? profile.accent_color : '#22d3ee';
@@ -879,192 +633,116 @@
       document.getElementById('ownerBio').textContent = profile.bio || `@${profile.username || 'gallery'}`;
       document.getElementById('ownerAvatar').src = profile.avatar_url || DEMO_PROFILE.avatar_url;
       document.title = `${profile.display_name || 'HoloFram'} — 3D & Slideshow Gallery`;
-
       document.getElementById('demoPill').classList.toggle('hidden', !isDemo);
 
-      // Background Mode
       document.body.classList.remove('theme-space', 'theme-pure_black', 'theme-light');
       const bgLayer = document.getElementById('customBgLayer');
       const bgImg = document.getElementById('customBgImg');
       const bgVid = document.getElementById('customBgVideo');
-      bgLayer.classList.add('hidden');
-      bgImg.classList.add('hidden');
-      bgVid.classList.add('hidden');
-      bgVid.pause();
+      bgLayer.classList.add('hidden'); bgImg.classList.add('hidden'); bgVid.classList.add('hidden'); bgVid.pause();
 
-      if (settings.bg_mode === 'pure_black') {
-        document.body.classList.add('theme-pure_black');
-      } else if (settings.bg_mode === 'light') {
-        document.body.classList.add('theme-light');
-      } else if (settings.bg_mode === 'custom_image' && settings.bg_url) {
-        document.body.classList.add('theme-pure_black');
-        bgImg.src = settings.bg_url;
-        bgImg.classList.remove('hidden');
-        bgLayer.classList.remove('hidden');
+      if (settings.bg_mode === 'pure_black') document.body.classList.add('theme-pure_black');
+      else if (settings.bg_mode === 'light') document.body.classList.add('theme-light');
+      else if (settings.bg_mode === 'custom_image' && settings.bg_url) {
+        document.body.classList.add('theme-pure_black'); bgImg.src = settings.bg_url; bgImg.classList.remove('hidden'); bgLayer.classList.remove('hidden');
       } else if (settings.bg_mode === 'custom_video' && settings.bg_url) {
-        document.body.classList.add('theme-pure_black');
-        bgVid.src = settings.bg_url;
-        bgVid.classList.remove('hidden');
-        bgLayer.classList.remove('hidden');
-        bgVid.play().catch(() => {});
-      } else {
-        document.body.classList.add('theme-space');
-      }
+        document.body.classList.add('theme-pure_black'); bgVid.src = settings.bg_url; bgVid.classList.remove('hidden'); bgLayer.classList.remove('hidden'); bgVid.play().catch(() => {});
+      } else document.body.classList.add('theme-space');
 
-      // Music Toggle (B1)
       const musicBtn = document.getElementById('musicToggleBtn');
       const bgAudio = document.getElementById('bgMusicAudio');
       if (settings.music_url) {
         bgAudio.src = settings.music_url;
         document.getElementById('musicToggleLabel').textContent = settings.music_title || 'เปิดเพลง';
         musicBtn.classList.remove('hidden');
-      } else {
-        musicBtn.classList.add('hidden');
-      }
+      } else musicBtn.classList.add('hidden');
 
-      // Guestbook & Reactions Visibility (B5)
       document.getElementById('openGuestbookBtn').classList.toggle('hidden', settings.guestbook_enabled === false);
       const hideLikes = settings.reactions_enabled === false;
       document.getElementById('lightboxLikeBtn').classList.toggle('hidden', hideLikes);
       document.getElementById('slideLikeBtn').classList.toggle('hidden', hideLikes);
     }
 
-    // Background Music Button Handler
     const bgMusicAudio = document.getElementById('bgMusicAudio');
     const musicToggleBtn = document.getElementById('musicToggleBtn');
     musicToggleBtn.addEventListener('click', () => {
-      if (bgMusicAudio.paused) {
-        bgMusicAudio.play().then(() => {
-          musicToggleBtn.classList.add('music-playing');
-        }).catch(() => {});
-      } else {
-        bgMusicAudio.pause();
-        musicToggleBtn.classList.remove('music-playing');
-      }
+      if (bgMusicAudio.paused) bgMusicAudio.play().then(() => musicToggleBtn.classList.add('music-playing')).catch(() => {});
+      else { bgMusicAudio.pause(); musicToggleBtn.classList.remove('music-playing'); }
     });
 
     // =========================================================================
-    // ALBUM TAG PILLS & FILTERING (B3)
+    // FILTERS & VIEW SWITCHING
     // =========================================================================
     function renderAlbumTagPills() {
       const container = document.getElementById('albumTagPills');
       const tags = Array.from(new Set(allMedia.map((m) => (m.album_tag || '').trim()).filter(Boolean)));
-      if (!tags.length) {
-        container.innerHTML = '';
-        currentAlbumTag = '';
-        return;
-      }
+      if (!tags.length) { container.innerHTML = ''; currentAlbumTag = ''; return; }
       container.innerHTML = [
-        `<button type="button" data-tag="" class="tag-chip ${!currentAlbumTag ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-white/10 cursor-pointer">ทุกแท็ก</button>`,
-        ...tags.map(
-          (t) =>
-            `<button type="button" data-tag="${escapeHtml(t)}" class="tag-chip ${currentAlbumTag === t ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-white/10 cursor-pointer">🏷️ ${escapeHtml(t)}</button>`
-        ),
+        `<button type="button" data-tag="" class="tag-chip ${!currentAlbumTag ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] border border-white/10 cursor-pointer">ทุกแท็ก</button>`,
+        ...tags.map((t) => `<button type="button" data-tag="${escapeHtml(t)}" class="tag-chip ${currentAlbumTag === t ? 'active' : ''} px-2.5 py-0.5 rounded-full text-[11px] border border-white/10 cursor-pointer">🏷️ ${escapeHtml(t)}</button>`),
       ].join('');
-      container.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          currentAlbumTag = btn.dataset.tag || '';
-          applyFiltersAndRender();
-        });
-      });
+      container.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => { currentAlbumTag = btn.dataset.tag || ''; applyFiltersAndRender(); }));
     }
 
     function applyFiltersAndRender() {
-      document.querySelectorAll('.filter-pill').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.cat === currentCategory);
-      });
+      document.querySelectorAll('.filter-pill').forEach((b) => b.classList.toggle('active', b.dataset.cat === currentCategory));
       renderAlbumTagPills();
-
       activeMedia = allMedia.filter((m) => {
         if (currentCategory !== 'all' && m.file_type !== currentCategory) return false;
         if (currentAlbumTag && (m.album_tag || '').trim() !== currentAlbumTag) return false;
         return true;
       });
-
-      const emptyState = document.getElementById('emptyGalleryState');
-      emptyState.classList.toggle('hidden', activeMedia.length > 0);
-
+      document.getElementById('emptyGalleryState').classList.toggle('hidden', activeMedia.length > 0);
       buildSpatialCanvas(activeMedia);
       renderGridStage();
       if (slideIndex >= activeMedia.length) slideIndex = 0;
       if (currentView === 'slideshow') renderCurrentSlide();
     }
 
-    document.querySelectorAll('.filter-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentCategory = btn.dataset.cat;
-        applyFiltersAndRender();
-      });
-    });
-    document.getElementById('resetFilterBtn').addEventListener('click', () => {
-      currentCategory = 'all';
-      currentAlbumTag = '';
-      applyFiltersAndRender();
-    });
+    document.querySelectorAll('.filter-pill').forEach((b) => b.addEventListener('click', () => { currentCategory = b.dataset.cat; applyFiltersAndRender(); }));
+    document.getElementById('resetFilterBtn').addEventListener('click', () => { currentCategory = 'all'; currentAlbumTag = ''; applyFiltersAndRender(); });
 
-    // =========================================================================
-    // VIEW SWITCHER (3D SPATIAL / SLIDESHOW / GRID)
-    // =========================================================================
     function switchView(view) {
       currentView = view;
-      document.querySelectorAll('.view-pill').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.view === view);
-      });
-
+      document.querySelectorAll('.view-pill').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
       const spatialEl = document.getElementById('spatialStage');
       const slideEl = document.getElementById('slideshowStage');
       const gridEl = document.getElementById('gridStage');
       const recenterBtn = document.getElementById('recenterBtn');
-      const gestureHint = document.getElementById('gestureHint');
+      const driftBtn = document.getElementById('driftToggleBtn');
 
       if (view === 'spatial') {
-        stopSlideAutoPlay();
-        spatialEl.style.display = 'block';
-        slideEl.classList.remove('active');
-        gridEl.classList.remove('active');
-        recenterBtn.classList.remove('hidden');
-        gestureHint.classList.remove('hidden');
+        stopSlideAutoPlay(); exitSlideFullscreen();
+        spatialEl.style.display = 'block'; slideEl.classList.remove('active'); gridEl.classList.remove('active');
+        recenterBtn.classList.remove('hidden'); driftBtn.classList.remove('hidden');
       } else if (view === 'slideshow') {
         pauseAllCanvasPreviews();
-        spatialEl.style.display = 'none';
-        slideEl.classList.add('active');
-        gridEl.classList.remove('active');
-        recenterBtn.classList.add('hidden');
-        gestureHint.classList.add('hidden');
+        spatialEl.style.display = 'none'; slideEl.classList.add('active'); gridEl.classList.remove('active');
+        recenterBtn.classList.add('hidden'); driftBtn.classList.add('hidden');
         renderCurrentSlide();
       } else {
-        stopSlideAutoPlay();
-        pauseAllCanvasPreviews();
-        spatialEl.style.display = 'none';
-        slideEl.classList.remove('active');
-        gridEl.classList.add('active');
-        recenterBtn.classList.add('hidden');
-        gestureHint.classList.add('hidden');
+        stopSlideAutoPlay(); exitSlideFullscreen(); pauseAllCanvasPreviews();
+        spatialEl.style.display = 'none'; slideEl.classList.remove('active'); gridEl.classList.add('active');
+        recenterBtn.classList.add('hidden'); driftBtn.classList.add('hidden');
         renderGridStage();
       }
     }
-
-    document.querySelectorAll('.view-pill').forEach((btn) => {
-      btn.addEventListener('click', () => switchView(btn.dataset.view));
-    });
+    document.querySelectorAll('.view-pill').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
 
     // =========================================================================
-    // VIEW 1: 3D SPATIAL CANVAS (With 7 Shapes & 3 Frame Styles!)
+    // VIEW 1: 3D SPATIAL CANVAS (CONTINUOUS PARALLAX GLIDE — ZERO WOBBLE!)
     // =========================================================================
     function buildSpatialCanvas(items) {
-      stage.innerHTML = '';
-      cards = [];
+      stage.innerHTML = ''; cards = [];
       if (!items.length) return;
 
       const minCards = window.innerWidth < 640 ? 14 : 20;
       const spatialItems = [];
-      let copyIdx = 0;
       while (spatialItems.length < Math.max(items.length, minCards)) {
         for (let i = 0; i < items.length; i++) {
           spatialItems.push({ item: items[i], sourceIndex: i });
           if (spatialItems.length >= Math.max(items.length, minCards)) break;
         }
-        copyIdx++;
       }
 
       const count = spatialItems.length;
@@ -1072,10 +750,8 @@
       const baseUnit = isMobile ? 164 : 216;
       const cols = Math.max(4, Math.ceil(Math.sqrt(count * (isMobile ? 0.9 : 1.35))));
       const rows = Math.max(4, Math.ceil(count / cols));
-      const cellW = baseUnit * 1.22;
-      const cellH = baseUnit * 1.28;
-      worldW = cols * cellW;
-      worldH = rows * cellH;
+      const cellW = baseUnit * 1.24, cellH = baseUnit * 1.28;
+      worldW = cols * cellW; worldH = rows * cellH;
 
       const rand = mulberry32(20261224 + count * 97);
       const aspectPresets = [
@@ -1087,11 +763,7 @@
 
       const slots = [];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push({ r, c });
-      for (let i = slots.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [slots[i], slots[j]] = [slots[j], slots[i]];
-      }
-
+      for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
       const frameClass = `frame-${settings.frame_style || 'neon'}`;
 
       spatialItems.forEach((entry, idx) => {
@@ -1099,146 +771,98 @@
         const slot = slots[idx % slots.length];
         const cardShape = resolveShapeForIndex(idx);
         const isSquareShape = ['circle', 'hexagon', 'diamond', 'heart'].includes(cardShape);
-
-        // Pin item 0 right near center in focal layer!
         const isFeaturedFirst = idx === 0;
         const layerRoll = idx % 7;
-        let layerName = 'mid', depth = 0.86, baseScale = 0.92, baseOpacity = 0.93, baseBlur = 0, zIndex = 20;
 
+        let layerName = 'mid', depth = 0.86, baseScale = 0.92, baseOpacity = 0.94, baseBlur = 0, zIndex = 20;
         if (isFeaturedFirst || layerRoll === 2 || layerRoll === 5) {
-          layerName = 'focal';
-          depth = 1.12 + rand() * 0.1;
-          baseScale = isFeaturedFirst ? 1.16 : 1.04 + rand() * 0.1;
-          baseOpacity = 1.0;
-          baseBlur = 0;
-          zIndex = isFeaturedFirst ? 44 : 34 + Math.floor(rand() * 8);
+          layerName = 'focal'; depth = 1.18 + rand() * 0.14; baseScale = isFeaturedFirst ? 1.15 : 1.04 + rand() * 0.1; baseOpacity = 1.0; zIndex = isFeaturedFirst ? 44 : 34 + Math.floor(rand() * 8);
         } else if (layerRoll === 0 || layerRoll === 4) {
-          layerName = 'deep';
-          depth = 0.56 + rand() * 0.1;
-          baseScale = 0.68 + rand() * 0.1;
-          baseOpacity = 0.64 + rand() * 0.14;
-          baseBlur = 1.6 + rand() * 1.0;
-          zIndex = 8 + Math.floor(rand() * 6);
+          layerName = 'deep'; depth = 0.5 + rand() * 0.1; baseScale = 0.68 + rand() * 0.1; baseOpacity = 0.66 + rand() * 0.12; baseBlur = 1.4 + rand() * 0.9; zIndex = 8 + Math.floor(rand() * 6);
         } else {
-          layerName = 'mid';
-          depth = 0.82 + rand() * 0.12;
-          baseScale = 0.88 + rand() * 0.1;
-          baseOpacity = 0.9;
-          baseBlur = rand() < 0.35 ? 0.5 : 0;
-          zIndex = 20 + Math.floor(rand() * 8);
+          layerName = 'mid'; depth = 0.82 + rand() * 0.14; baseScale = 0.88 + rand() * 0.1; baseOpacity = 0.9; baseBlur = rand() < 0.3 ? 0.5 : 0; zIndex = 20 + Math.floor(rand() * 8);
         }
 
         let width, height;
-        if (isSquareShape) {
-          width = Math.round(baseUnit * 1.06);
-          height = width;
-        } else if (cardShape === 'polaroid') {
-          width = Math.round(baseUnit * 0.98);
-          height = Math.round(baseUnit * 1.18);
-        } else {
-          const preset = aspectPresets.find((p) => p.name === item.aspect) || aspectPresets[Math.floor(rand() * aspectPresets.length)];
-          width = Math.round(baseUnit * preset.w);
-          height = Math.round(baseUnit * preset.h);
-        }
+        if (isSquareShape) { width = Math.round(baseUnit * 1.06); height = width; }
+        else if (cardShape === 'polaroid') { width = Math.round(baseUnit * 0.98); height = Math.round(baseUnit * 1.18); }
+        else { const p = aspectPresets.find((a) => a.name === item.aspect) || aspectPresets[Math.floor(rand() * aspectPresets.length)]; width = Math.round(baseUnit * p.w); height = Math.round(baseUnit * p.h); }
 
-        const baseX = isFeaturedFirst ? 0 : (slot.c + 0.5) * cellW + (rand() - 0.5) * cellW * 0.68 - worldW / 2;
-        const baseY = isFeaturedFirst ? 0 : (slot.r + 0.5) * cellH + (rand() - 0.5) * cellH * 0.68 - worldH / 2;
-        const tilt = isFeaturedFirst ? 0 : (idx % 2 === 0 ? 1 : -1) * (2 + rand() * 5.5);
-        const floatPhase = rand() * Math.PI * 2;
-        const floatAmp = layerName === 'focal' ? 5 : layerName === 'mid' ? 3.5 : 2;
+        const baseX = isFeaturedFirst ? 0 : (slot.c + 0.5) * cellW + (rand() - 0.5) * cellW * 0.62 - worldW / 2;
+        const baseY = isFeaturedFirst ? 0 : (slot.r + 0.5) * cellH + (rand() - 0.5) * cellH * 0.62 - worldH / 2;
+        // Very subtle static tilt (NO sinusoidal wobbling!)
+        const tilt = isFeaturedFirst ? 0 : (idx % 2 === 0 ? 1 : -1) * (1.2 + rand() * 3.2);
 
         const el = document.createElement('div');
         el.className = `spatial-card layer-${layerName} shape-${cardShape} ${frameClass}`;
-        el.style.width = `${width}px`;
-        el.style.height = `${height}px`;
-        el.style.zIndex = String(zIndex);
-        if (baseBlur > 0.05 && !['hexagon', 'diamond', 'heart'].includes(cardShape)) {
-          el.style.filter = `blur(${baseBlur.toFixed(1)}px)`;
-        }
+        el.style.width = `${width}px`; el.style.height = `${height}px`; el.style.zIndex = String(zIndex);
+        if (baseBlur > 0.05 && !['hexagon', 'diamond', 'heart'].includes(cardShape)) el.style.filter = `blur(${baseBlur.toFixed(1)}px)`;
 
         const shell = document.createElement('div');
         shell.className = 'card-media-shell';
         let videoEl = null;
-
         if (item.file_type === 'video') {
-          shell.innerHTML = `
-            <video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted loop playsinline preload="metadata"></video>
-            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div class="video-play-orb w-11 h-11 rounded-full flex items-center justify-center">
-                <svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-              </div>
-            </div>
-          `;
+          shell.innerHTML = `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted loop playsinline preload="metadata"></video><div class="absolute inset-0 flex items-center justify-center pointer-events-none"><div class="video-play-orb w-11 h-11 rounded-full flex items-center justify-center"><svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div>`;
           videoEl = shell.querySelector('video');
         } else {
-          const img = document.createElement('img');
-          img.src = item.file_url;
-          img.alt = item.caption || 'Memory';
-          img.loading = layerName === 'deep' ? 'lazy' : 'eager';
-          img.decoding = 'async';
+          const img = document.createElement('img'); img.src = item.file_url; img.alt = item.caption || 'Memory'; img.loading = layerName === 'deep' ? 'lazy' : 'eager'; img.decoding = 'async';
           shell.appendChild(img);
         }
-
         if (cardShape === 'polaroid') {
-          const cap = document.createElement('div');
-          cap.className = 'polaroid-caption';
-          cap.textContent = item.caption || (item.album_tag ? `#${item.album_tag}` : 'HoloFram');
-          shell.appendChild(cap);
+          const cap = document.createElement('div'); cap.className = 'polaroid-caption'; cap.textContent = item.caption || (item.album_tag ? `#${item.album_tag}` : 'HoloFram'); shell.appendChild(cap);
+        }
+        // Subtle tiny avatar stack indicator on 3D card if people are tagged
+        const pTags = Array.isArray(item.people_tags) ? item.people_tags : [];
+        if (pTags.length && cardShape !== 'circle' && cardShape !== 'heart' && cardShape !== 'diamond') {
+          const badge = document.createElement('div');
+          badge.className = 'absolute bottom-2 left-2 flex items-center -space-x-1.5 pointer-events-none';
+          badge.innerHTML = pTags.slice(0, 3).map((pt) => getAvatarCircleHtml(pt.name, pt.avatar_url, 'w-5 h-5')).join('');
+          shell.appendChild(badge);
         }
 
         el.appendChild(shell);
-        el.addEventListener('click', (e) => {
-          if (dragDistance > 8) return;
-          e.stopPropagation();
-          openLightbox(sourceIndex);
-        });
+        el.addEventListener('click', (e) => { if (dragDistance > 8) return; e.stopPropagation(); openLightbox(sourceIndex); });
         stage.appendChild(el);
-
-        cards.push({ el, videoEl, item, sourceIndex, baseX, baseY, width, height, depth, baseScale, baseOpacity, tilt, floatPhase, floatAmp, isPlayingPreview: false });
+        cards.push({ el, videoEl, item, sourceIndex, baseX, baseY, width, height, depth, baseScale, baseOpacity, tilt, isPlayingPreview: false });
       });
 
       camX = 0; camY = 0; velX = 0; velY = 0; targetCamX = null; targetCamY = null;
     }
 
-    function wrapCoord(val, span) {
-      const half = span * 0.5;
-      return ((((val + half) % span) + span) % span) - half;
-    }
+    function wrapCoord(val, span) { const half = span * 0.5; return ((((val + half) % span) + span) % span) - half; }
 
     function animateSpatial(now) {
       const dt = Math.min(32, now - lastFrameTime) / 16.6667;
       lastFrameTime = now;
-      idleTime += dt * 0.018;
 
       if (currentView === 'spatial' && cards.length) {
+        const lightboxOpen = currentLightboxIndex !== -1;
+
         if (targetCamX !== null && targetCamY !== null) {
           camX += (targetCamX - camX) * 0.12 * dt;
           camY += (targetCamY - camY) * 0.12 * dt;
-          if (Math.hypot(targetCamX - camX, targetCamY - camY) < 0.8) {
-            camX = targetCamX; camY = targetCamY; targetCamX = null; targetCamY = null;
-          }
-        } else if (!isPointerDown) {
-          camX += velX * dt; camY += velY * dt;
-          const friction = Math.pow(0.935, dt);
-          velX *= friction; velY *= friction;
-          if (Math.abs(velX) < 0.03) velX = 0;
-          if (Math.abs(velY) < 0.03) velY = 0;
+          if (Math.hypot(targetCamX - camX, targetCamY - camY) < 0.8) { camX = targetCamX; camY = targetCamY; targetCamX = null; targetCamY = null; }
+        } else if (!isPointerDown && !lightboxOpen) {
+          // Smooth continuous 3D parallax conveyor drift (blended smoothly with user flick momentum — NO bobbing/wobbling!)
+          const drift = getDriftVelocityVector();
+          const blend = 1 - Math.pow(0.955, dt);
+          velX += (drift.vx - velX) * blend;
+          velY += (drift.vy - velY) * blend;
+          camX += velX * dt;
+          camY += velY * dt;
         }
 
         const vw = window.innerWidth, vh = window.innerHeight;
         const centerX = vw * 0.5, centerY = vh * 0.53;
         const maxFocusDist = Math.hypot(vw * 0.55, vh * 0.55);
         const videoPreviewRadius = Math.min(vw, vh) * 0.34;
-        const lightboxOpen = currentLightboxIndex !== -1;
 
         for (let i = 0; i < cards.length; i++) {
           const c = cards[i];
           const wrappedX = wrapCoord(c.baseX + camX * c.depth, worldW);
           const wrappedY = wrapCoord(c.baseY + camY * c.depth, worldH);
-          const floatX = Math.cos(idleTime + c.floatPhase) * c.floatAmp * 0.55;
-          const floatY = Math.sin(idleTime * 1.15 + c.floatPhase) * c.floatAmp;
-          const screenX = centerX + wrappedX * zoomScale + floatX;
-          const screenY = centerY + wrappedY * zoomScale + floatY;
+          const screenX = centerX + wrappedX * zoomScale;
+          const screenY = centerY + wrappedY * zoomScale;
           const distFromCenter = Math.hypot(screenX - centerX, screenY - centerY);
           const normDist = Math.min(1, distFromCenter / maxFocusDist);
           const finalScale = (c.baseScale + (1 - normDist * normDist) * 0.14) * zoomScale;
@@ -1249,18 +873,15 @@
 
           if (c.videoEl) {
             const shouldPreview = !lightboxOpen && distFromCenter < videoPreviewRadius;
-            if (shouldPreview && !c.isPlayingPreview) {
-              c.isPlayingPreview = true; c.el.classList.add('is-previewing'); c.videoEl.play().catch(() => {});
-            } else if (!shouldPreview && c.isPlayingPreview) {
-              c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause();
-            }
+            if (shouldPreview && !c.isPlayingPreview) { c.isPlayingPreview = true; c.el.classList.add('is-previewing'); c.videoEl.play().catch(() => {}); }
+            else if (!shouldPreview && c.isPlayingPreview) { c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause(); }
           }
         }
       }
       rafId = requestAnimationFrame(animateSpatial);
     }
 
-    // Spatial Pointer / Wheel Controls
+    // Spatial Drag & Wheel
     stage.addEventListener('pointerdown', (e) => {
       if (currentView !== 'spatial' || currentLightboxIndex !== -1) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1280,18 +901,13 @@
       if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activePointers.size === 2 && initialPinchDist) {
         const pts = Array.from(activePointers.values());
-        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        zoomScale = Math.max(0.68, Math.min(1.45, initialPinchZoom * (dist / initialPinchDist)));
+        zoomScale = Math.max(0.68, Math.min(1.45, initialPinchZoom * (Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / initialPinchDist)));
         return;
       }
       if (!isPointerDown || e.pointerId !== activePointerId) return;
       const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX; lastPointerY = e.clientY;
       dragDistance = Math.hypot(e.clientX - downX, e.clientY - downY);
-      if (dragDistance > 12 && !hasDraggedOnce) {
-        hasDraggedOnce = true;
-        document.getElementById('gestureHint').classList.add('faded');
-      }
       camX += dx / zoomScale; camY += dy / zoomScale;
       velX = velX * 0.45 + (dx / zoomScale) * 0.55;
       velY = velY * 0.45 + (dy / zoomScale) * 0.55;
@@ -1302,8 +918,8 @@
       if (activePointers.size < 2) initialPinchDist = null;
       if (e.pointerId === activePointerId) {
         isPointerDown = false; activePointerId = null; stage.classList.remove('dragging');
-        velX = Math.max(-42, Math.min(42, velX * 1.15));
-        velY = Math.max(-42, Math.min(42, velY * 1.15));
+        velX = Math.max(-38, Math.min(38, velX * 1.1));
+        velY = Math.max(-38, Math.min(38, velY * 1.1));
       }
     }
     window.addEventListener('pointerup', releasePointer);
@@ -1311,29 +927,140 @@
 
     stage.addEventListener('wheel', (e) => {
       if (currentView !== 'spatial' || currentLightboxIndex !== -1) return;
-      e.preventDefault();
-      targetCamX = null; targetCamY = null;
+      e.preventDefault(); targetCamX = null; targetCamY = null;
       if (e.ctrlKey) zoomScale = Math.max(0.68, Math.min(1.45, zoomScale - e.deltaY * 0.002));
-      else {
-        camX -= (e.deltaX * 0.85) / zoomScale; camY -= (e.deltaY * 0.85) / zoomScale;
-        velX = (-e.deltaX * 0.14) / zoomScale; velY = (-e.deltaY * 0.14) / zoomScale;
-      }
+      else { camX -= (e.deltaX * 0.85) / zoomScale; camY -= (e.deltaY * 0.85) / zoomScale; velX = (-e.deltaX * 0.14) / zoomScale; velY = (-e.deltaY * 0.14) / zoomScale; }
     }, { passive: false });
 
-    document.getElementById('recenterBtn').addEventListener('click', () => {
-      velX = 0; velY = 0; targetCamX = 0; targetCamY = 0; zoomScale = 1;
-    });
+    document.getElementById('recenterBtn').addEventListener('click', () => { velX = 0; velY = 0; targetCamX = 0; targetCamY = 0; zoomScale = 1; });
 
     function pauseAllCanvasPreviews() {
-      cards.forEach((c) => {
-        if (c.videoEl && c.isPlayingPreview) {
-          c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause();
-        }
-      });
+      cards.forEach((c) => { if (c.videoEl && c.isPlayingPreview) { c.isPlayingPreview = false; c.el.classList.remove('is-previewing'); c.videoEl.pause(); } });
     }
 
     // =========================================================================
-    // VIEW 2: SLIDESHOW / STORY MODE (A3)
+    // PEOPLE TAG PIN OVERLAY BUILDER + PERSON ACTION CARD (Facebook / HoloFram / Ping)
+    // =========================================================================
+    function buildMediaFrameWithPins(item, isLightbox = false) {
+      const wrap = document.createElement('div');
+      wrap.className = `media-pin-frame ${showPeoplePins ? '' : 'pins-hidden'}`;
+
+      if (item.file_type === 'video') {
+        const v = document.createElement('video');
+        v.src = item.file_url;
+        if (item.poster) v.poster = item.poster;
+        v.controls = !isKioskMode;
+        v.autoplay = true;
+        v.playsInline = true;
+        v.muted = isKioskMode;
+        wrap.appendChild(v);
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      } else {
+        const img = document.createElement('img');
+        img.src = item.file_url;
+        img.alt = item.caption || 'Memory';
+        wrap.appendChild(img);
+      }
+
+      const tags = Array.isArray(item.people_tags) ? item.people_tags : [];
+      tags.forEach((tag) => {
+        const pin = document.createElement('button');
+        pin.type = 'button';
+        pin.className = 'photo-tag-pin';
+        pin.style.left = `${tag.x ?? 50}%`;
+        pin.style.top = `${tag.y ?? 50}%`;
+        pin.innerHTML = `${getAvatarCircleHtml(tag.name, tag.avatar_url, 'w-5 h-5')}<span>${escapeHtml(tag.name)}</span>`;
+        pin.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openTaggedPersonCard(tag, item.id);
+        });
+        wrap.appendChild(pin);
+      });
+
+      return wrap;
+    }
+
+    function toggleAllPeoplePins() {
+      showPeoplePins = !showPeoplePins;
+      document.querySelectorAll('.media-pin-frame').forEach((f) => f.classList.toggle('pins-hidden', !showPeoplePins));
+    }
+
+    function getSocialButtonMeta(type, url) {
+      if (type === 'facebook' || (url || '').includes('facebook.com') || (url || '').includes('fb.')) {
+        return { label: '📘 เปิด Facebook ของคนนี้', cls: 'bg-[#1877F2] hover:bg-[#166fe5] text-white' };
+      }
+      if (type === 'messenger' || (url || '').includes('m.me')) {
+        return { label: '💬 ทัก Messenger ทันที', cls: 'bg-gradient-to-r from-blue-500 to-purple-500 text-white' };
+      }
+      if (type === 'instagram' || (url || '').includes('instagram.com')) {
+        return { label: '📸 เปิด Instagram', cls: 'bg-gradient-to-r from-pink-500 to-amber-500 text-white' };
+      }
+      if (type === 'line' || (url || '').includes('line.me')) {
+        return { label: '💚 ทัก LINE', cls: 'bg-[#06C755] hover:bg-[#05b34c] text-white' };
+      }
+      return { label: '🔗 เปิดโปรไฟล์ / ลิงก์ติดต่อ', cls: 'bg-white/15 hover:bg-white/25 text-white' };
+    }
+
+    function openTaggedPersonCard(tag, mediaId) {
+      activeTaggedPerson = tag;
+      activeTaggedMediaId = mediaId;
+      document.getElementById('personCardAvatarBox').innerHTML = getAvatarCircleHtml(tag.name, tag.avatar_url, 'w-14 h-14');
+      document.getElementById('personCardName').textContent = tag.name || 'คนในรูป';
+      document.getElementById('personCardSub').textContent = tag.holofram_username ? `@${tag.holofram_username} • ถูกแท็กในรูปภาพนี้` : 'ถูกแท็กในรูปภาพนี้';
+
+      const actions = document.getElementById('personCardActions');
+      const btns = [];
+      if (tag.social_url) {
+        const meta = getSocialButtonMeta(tag.social_type, tag.social_url);
+        btns.push(`<a href="${escapeHtml(tag.social_url)}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 transition ${meta.cls}">${meta.label}</a>`);
+      }
+      if (tag.holofram_username) {
+        btns.push(`<a href="gallery.html?u=${encodeURIComponent(tag.holofram_username)}" class="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 transition">🌌 ดูแกลเลอรี HoloFram ของ ${escapeHtml(tag.name)}</a>`);
+      }
+      actions.innerHTML = btns.join('');
+      document.getElementById('pingStatusMsg').classList.add('hidden');
+      document.getElementById('pingMsgInput').value = '';
+      document.getElementById('personCardModal').classList.remove('hidden');
+    }
+
+    document.getElementById('closePersonCardBtn').addEventListener('click', () => document.getElementById('personCardModal').classList.add('hidden'));
+    document.getElementById('personCardModal').addEventListener('click', (e) => { if (e.target.id === 'personCardModal') e.target.classList.add('hidden'); });
+
+    document.getElementById('personPingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeTaggedPerson) return;
+      const sender = document.getElementById('pingSenderInput').value.trim();
+      const message = document.getElementById('pingMsgInput').value.trim();
+      if (!sender || !message) return;
+      const btn = document.getElementById('pingSubmitBtn');
+      const statusEl = document.getElementById('pingStatusMsg');
+      btn.disabled = true;
+      try {
+        if (!isDemoAlbum) {
+          const res = await fetch(`${WORKER_API_URL}/api/public/ping`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              owner_id: activeProfile.id,
+              media_id: activeTaggedMediaId,
+              target_user_id: activeTaggedPerson.darkchat_user_id || null,
+              target_name: activeTaggedPerson.name,
+              sender_name: sender,
+              message,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'ส่งข้อความไม่สำเร็จ');
+        }
+        statusEl.textContent = `ส่งข้อความทักถึง ${activeTaggedPerson.name} เรียบร้อยแล้ว! ✓`;
+        statusEl.classList.remove('hidden');
+        document.getElementById('pingMsgInput').value = '';
+      } catch (err) {
+        alert(err.message);
+      } finally { btn.disabled = false; }
+    });
+
+    // =========================================================================
+    // VIEW 2: SLIDESHOW + TRUE FULLSCREEN MODE
     // =========================================================================
     const slideMediaContainer = document.getElementById('slideMediaContainer');
     const slideProgressWrap = document.getElementById('slideProgressWrap');
@@ -1344,8 +1071,7 @@
       const maxBars = Math.min(activeMedia.length, 30);
       slideProgressWrap.innerHTML = activeMedia.slice(0, maxBars).map((_, i) => `
         <div class="flex-1 h-1 rounded-full bg-white/20 overflow-hidden">
-          <div class="slide-bar-fill h-full rounded-full" data-bar-idx="${i}"
-               style="width: ${i < slideIndex ? '100%' : '0%'}; background: var(--accent);"></div>
+          <div class="slide-bar-fill h-full rounded-full" data-bar-idx="${i}" style="width: ${i < slideIndex ? '100%' : '0%'}; background: var(--accent);"></div>
         </div>
       `).join('');
     }
@@ -1354,44 +1080,32 @@
       if (!slideAutoPlaying || currentView !== 'slideshow') return;
       const bar = slideProgressWrap.querySelector(`[data-bar-idx="${slideIndex}"]`);
       const vid = slideMediaContainer.querySelector('video');
-      let pct = 0;
-      if (vid && vid.duration && Number.isFinite(vid.duration)) {
-        pct = Math.min(100, (vid.currentTime / vid.duration) * 100);
-      } else {
-        const elapsed = performance.now() - slideProgressStart;
-        pct = Math.min(100, (elapsed / (slideIntervalSec * 1000)) * 100);
-      }
+      const pct = (vid && vid.duration && Number.isFinite(vid.duration))
+        ? Math.min(100, (vid.currentTime / vid.duration) * 100)
+        : Math.min(100, ((performance.now() - slideProgressStart) / (slideIntervalSec * 1000)) * 100);
       if (bar) bar.style.width = `${pct.toFixed(1)}%`;
       slideProgressRaf = requestAnimationFrame(updateSlideProgressLoop);
     }
 
     function scheduleNextSlide() {
-      clearTimeout(slideTimerId);
-      cancelAnimationFrame(slideProgressRaf);
+      clearTimeout(slideTimerId); cancelAnimationFrame(slideProgressRaf);
       if (!slideAutoPlaying || !activeMedia.length) return;
       slideProgressStart = performance.now();
       const item = activeMedia[slideIndex];
       const vid = slideMediaContainer.querySelector('video');
-      if (item?.file_type === 'video' && vid) {
-        vid.onended = () => { if (slideAutoPlaying) navigateSlide(1); };
-      } else {
-        slideTimerId = setTimeout(() => navigateSlide(1), slideIntervalSec * 1000);
-      }
+      if (item?.file_type === 'video' && vid) vid.onended = () => { if (slideAutoPlaying) navigateSlide(1); };
+      else slideTimerId = setTimeout(() => navigateSlide(1), slideIntervalSec * 1000);
       slideProgressRaf = requestAnimationFrame(updateSlideProgressLoop);
     }
 
     function stopSlideAutoPlay() {
-      slideAutoPlaying = false;
-      clearTimeout(slideTimerId);
-      cancelAnimationFrame(slideProgressRaf);
+      slideAutoPlaying = false; clearTimeout(slideTimerId); cancelAnimationFrame(slideProgressRaf);
       slideAutoPlayBtn.textContent = '▶ เล่นอัตโนมัติ';
     }
 
     function startSlideAutoPlay() {
       if (!activeMedia.length) return;
-      slideAutoPlaying = true;
-      slideAutoPlayBtn.textContent = '⏸ หยุดสไลด์';
-      scheduleNextSlide();
+      slideAutoPlaying = true; slideAutoPlayBtn.textContent = '⏸ หยุดสไลด์'; scheduleNextSlide();
     }
 
     function renderCurrentSlide() {
@@ -1401,28 +1115,19 @@
       const item = activeMedia[slideIndex];
       renderSlideProgressBars();
 
-      if (item.file_type === 'video') {
-        const v = document.createElement('video');
-        v.src = item.file_url;
-        if (item.poster) v.poster = item.poster;
-        v.controls = !isKioskMode;
-        v.autoplay = true;
-        v.playsInline = true;
-        v.muted = isKioskMode;
-        slideMediaContainer.appendChild(v);
-        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-      } else {
-        const img = document.createElement('img');
-        img.src = item.file_url;
-        img.alt = item.caption || 'Memory';
-        slideMediaContainer.appendChild(img);
-      }
+      const frame = buildMediaFrameWithPins(item, false);
+      slideMediaContainer.appendChild(frame);
 
       document.getElementById('slideCaptionText').textContent = item.caption || (item.album_tag ? `#${item.album_tag}` : 'ความทรงจำใน HoloFram');
-      const tagPart = item.album_tag ? `🏷️ ${item.album_tag} • ` : '';
-      document.getElementById('slideMetaText').textContent = `${tagPart}${formatThaiDate(item.created_at)}`;
+      document.getElementById('slideMetaText').textContent = `${item.album_tag ? `🏷️ ${item.album_tag} • ` : ''}${formatThaiDate(item.created_at)}`;
       document.getElementById('slideCounterBadge').textContent = `${slideIndex + 1} / ${activeMedia.length}`;
+      document.getElementById('fsCounterText').textContent = `${slideIndex + 1} / ${activeMedia.length}`;
       document.getElementById('slideLikeCount').textContent = Number(item.likes_count || 0);
+
+      const pTags = Array.isArray(item.people_tags) ? item.people_tags : [];
+      document.getElementById('slideTagsCount').textContent = pTags.length;
+      document.getElementById('slideTagsToggleBtn').classList.toggle('hidden', pTags.length === 0);
+      document.getElementById('fsTagsToggleBtn').classList.toggle('hidden', pTags.length === 0);
 
       if (slideAutoPlaying) scheduleNextSlide();
     }
@@ -1432,6 +1137,35 @@
       slideIndex = (slideIndex + step + activeMedia.length) % activeMedia.length;
       renderCurrentSlide();
     }
+
+    async function enterSlideFullscreen() {
+      isSlideFullscreen = true;
+      document.body.classList.add('slide-fs');
+      document.body.classList.remove('fs-hud-hidden');
+      document.getElementById('fsOverlayBar').classList.remove('hidden');
+      try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch {}
+    }
+
+    async function exitSlideFullscreen() {
+      if (!isSlideFullscreen) return;
+      isSlideFullscreen = false;
+      isSlideFsFill = false;
+      document.body.classList.remove('slide-fs', 'fs-fill', 'fs-hud-hidden');
+      document.getElementById('fsOverlayBar').classList.add('hidden');
+      document.getElementById('fsFitToggleBtn').textContent = '↔ เต็มขอบ (Fill)';
+      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+    }
+
+    document.getElementById('slideFullscreenBtn').addEventListener('click', enterSlideFullscreen);
+    document.getElementById('fsExitBtn').addEventListener('click', exitSlideFullscreen);
+    document.getElementById('fsFitToggleBtn').addEventListener('click', () => {
+      isSlideFsFill = !isSlideFsFill;
+      document.body.classList.toggle('fs-fill', isSlideFsFill);
+      document.getElementById('fsFitToggleBtn').textContent = isSlideFsFill ? '↔ พอดีภาพ (Fit)' : '↔ เต็มขอบ (Fill)';
+    });
+    document.getElementById('slideTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
+    document.getElementById('fsTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
+    document.getElementById('lightboxTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
 
     document.getElementById('slidePrevBtn').addEventListener('click', () => navigateSlide(-1));
     document.getElementById('slideNextBtn').addEventListener('click', () => navigateSlide(1));
@@ -1443,259 +1177,167 @@
       if (slideAutoPlaying) scheduleNextSlide();
     });
 
-    // Swipe Left / Right inside Slideshow
-    let slideTouchX = 0;
-    document.getElementById('slideshowStage').addEventListener('pointerdown', (e) => { slideTouchX = e.clientX; });
+    // Swipe Left/Right + Tap Toggle Controls in Fullscreen Slideshow
+    let slideTouchX = 0, slideTouchY = 0;
+    document.getElementById('slideshowStage').addEventListener('pointerdown', (e) => { slideTouchX = e.clientX; slideTouchY = e.clientY; });
     document.getElementById('slideshowStage').addEventListener('pointerup', (e) => {
-      if (e.target.closest('button') || e.target.closest('video')) return;
-      const dx = e.clientX - slideTouchX;
-      if (Math.abs(dx) > 65) navigateSlide(dx < 0 ? 1 : -1);
+      if (e.target.closest('button') || e.target.closest('video') || e.target.closest('.photo-tag-pin')) return;
+      const dx = e.clientX - slideTouchX, dy = e.clientY - slideTouchY;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy)) { navigateSlide(dx < 0 ? 1 : -1); return; }
+      if (isSlideFullscreen && dy > 100 && Math.abs(dy) > Math.abs(dx)) { exitSlideFullscreen(); return; }
+      if (isSlideFullscreen && Math.hypot(dx, dy) < 12) { document.body.classList.toggle('fs-hud-hidden'); }
+      if (isKioskMode) { const btn = document.getElementById('exitKioskBtn'); btn.style.opacity = '1'; setTimeout(() => { if (isKioskMode) btn.style.opacity = '0.25'; }, 3000); }
     });
 
     // =========================================================================
-    // VIEW 3: GRID VIEW (A3 + Shapes!)
+    // VIEW 3: GRID VIEW
     // =========================================================================
     function renderGridStage() {
       const container = document.getElementById('gridCardsContainer');
       const frameClass = `frame-${settings.frame_style || 'neon'}`;
-      container.innerHTML = activeMedia
-        .map((item, idx) => {
-          const shape = resolveShapeForIndex(idx);
-          const isVid = item.file_type === 'video';
-          return `
-            <div onclick="openLightbox(${idx})"
-                 class="aspect-square cursor-pointer shape-${shape} ${frameClass} transition-transform duration-300 hover:scale-[1.03]">
-              <div class="card-media-shell">
-                ${
-                  isVid
-                    ? `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted playsinline preload="metadata"></video>
-                       <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`
-                    : `<img src="${escapeHtml(item.file_url)}" loading="lazy" alt="${escapeHtml(item.caption || 'Memory')}" />`
-                }
-                ${shape === 'polaroid' ? `<div class="polaroid-caption">${escapeHtml(item.caption || item.album_tag || 'HoloFram')}</div>` : ''}
-              </div>
+      container.innerHTML = activeMedia.map((item, idx) => {
+        const shape = resolveShapeForIndex(idx);
+        const isVid = item.file_type === 'video';
+        const pTags = Array.isArray(item.people_tags) ? item.people_tags : [];
+        return `
+          <div onclick="openLightbox(${idx})" class="aspect-square cursor-pointer shape-${shape} ${frameClass} transition-transform duration-300 hover:scale-[1.03]">
+            <div class="card-media-shell">
+              ${isVid
+                ? `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted playsinline preload="metadata"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`
+                : `<img src="${escapeHtml(item.file_url)}" loading="lazy" alt="${escapeHtml(item.caption || 'Memory')}" />`}
+              ${pTags.length && shape === 'rounded' ? `<div class="absolute bottom-2 left-2 flex items-center -space-x-1.5">${pTags.slice(0, 3).map((pt) => getAvatarCircleHtml(pt.name, pt.avatar_url, 'w-5 h-5')).join('')}</div>` : ''}
+              ${shape === 'polaroid' ? `<div class="polaroid-caption">${escapeHtml(item.caption || item.album_tag || 'HoloFram')}</div>` : ''}
             </div>
-          `;
-        })
-        .join('');
+          </div>
+        `;
+      }).join('');
     }
 
-    // =========================================================================
-    // DIGITAL PHOTO FRAME KIOSK MODE (B7 — Fullscreen + Wake Lock)
-    // =========================================================================
+    // Kiosk Mode
     async function enterKioskMode() {
-      isKioskMode = true;
-      switchView('slideshow');
+      isKioskMode = true; switchView('slideshow');
       document.body.classList.add('kiosk-active');
       document.getElementById('exitKioskBtn').classList.remove('hidden');
-      startSlideAutoPlay();
-      renderCurrentSlide();
-      try {
-        if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-      } catch {}
-      try {
-        if ('wakeLock' in navigator) wakeLockSentinel = await navigator.wakeLock.request('screen');
-      } catch {}
-      setTimeout(() => {
-        if (isKioskMode) document.getElementById('exitKioskBtn').style.opacity = '0.25';
-      }, 2800);
+      startSlideAutoPlay(); renderCurrentSlide();
+      try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch {}
+      try { if ('wakeLock' in navigator) wakeLockSentinel = await navigator.wakeLock.request('screen'); } catch {}
+      setTimeout(() => { if (isKioskMode) document.getElementById('exitKioskBtn').style.opacity = '0.25'; }, 2800);
     }
-
     async function exitKioskMode() {
-      isKioskMode = false;
-      document.body.classList.remove('kiosk-active');
-      const btn = document.getElementById('exitKioskBtn');
-      btn.classList.add('hidden');
-      btn.style.opacity = '1';
+      isKioskMode = false; document.body.classList.remove('kiosk-active');
+      const btn = document.getElementById('exitKioskBtn'); btn.classList.add('hidden'); btn.style.opacity = '1';
       try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
       try { if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; } } catch {}
       renderCurrentSlide();
     }
-
     document.getElementById('kioskModeBtn').addEventListener('click', enterKioskMode);
     document.getElementById('exitKioskBtn').addEventListener('click', exitKioskMode);
-    document.getElementById('slideshowStage').addEventListener('click', () => {
-      if (isKioskMode) {
-        const btn = document.getElementById('exitKioskBtn');
-        btn.style.opacity = '1';
-        setTimeout(() => { if (isKioskMode) btn.style.opacity = '0.25'; }, 3000);
-      }
-    });
 
-    // =========================================================================
-    // HEART REACTIONS & GUESTBOOK (B5)
-    // =========================================================================
+    // Reactions & Guestbook
     async function likeMediaItem(item, btnEl, countEl) {
       if (!item) return;
-      btnEl.classList.remove('heart-pop');
-      void btnEl.offsetWidth;
-      btnEl.classList.add('heart-pop');
-
+      btnEl.classList.remove('heart-pop'); void btnEl.offsetWidth; btnEl.classList.add('heart-pop');
       const likedKey = `holofram_liked_${item.id}`;
       if (localStorage.getItem(likedKey)) return;
       localStorage.setItem(likedKey, '1');
-
       item.likes_count = Number(item.likes_count || 0) + 1;
       countEl.textContent = item.likes_count;
-
       if (isDemoAlbum) return;
       try {
         const res = await fetch(`${WORKER_API_URL}/api/public/media/${item.id}/like`, { method: 'POST' });
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.likes_count === 'number') {
-            item.likes_count = data.likes_count;
-            countEl.textContent = item.likes_count;
-          }
-        }
+        if (res.ok) { const d = await res.json(); if (typeof d.likes_count === 'number') { item.likes_count = d.likes_count; countEl.textContent = item.likes_count; } }
       } catch {}
     }
-
-    document.getElementById('slideLikeBtn').addEventListener('click', () => {
-      likeMediaItem(activeMedia[slideIndex], document.getElementById('slideLikeBtn'), document.getElementById('slideLikeCount'));
-    });
-    document.getElementById('lightboxLikeBtn').addEventListener('click', () => {
-      likeMediaItem(activeMedia[currentLightboxIndex], document.getElementById('lightboxLikeBtn'), document.getElementById('lightboxLikeCount'));
-    });
+    document.getElementById('slideLikeBtn').addEventListener('click', () => likeMediaItem(activeMedia[slideIndex], document.getElementById('slideLikeBtn'), document.getElementById('slideLikeCount')));
+    document.getElementById('lightboxLikeBtn').addEventListener('click', () => likeMediaItem(activeMedia[currentLightboxIndex], document.getElementById('lightboxLikeBtn'), document.getElementById('lightboxLikeCount')));
 
     function renderGuestbookDrawer() {
       document.getElementById('hudGuestbookCount').textContent = guestbookList.length;
       const box = document.getElementById('guestbookMessages');
-      if (!guestbookList.length) {
-        box.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อความอวยพร — เป็นคนแรกที่เขียนฝากไว้ได้เลย!</p>';
-        return;
-      }
-      box.innerHTML = guestbookList
-        .map(
-          (g) => `
-            <div class="p-3 rounded-2xl bg-white/[0.06] border border-white/10">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-cyan-200">${escapeHtml(g.author_name)}</span>
-                <span class="text-[10px] text-slate-400">${formatThaiDate(g.created_at)}</span>
-              </div>
-              <p class="text-xs text-slate-100 mt-1 leading-relaxed break-words">${escapeHtml(g.message)}</p>
-            </div>
-          `
-        )
-        .join('');
+      if (!guestbookList.length) { box.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อความอวยพร — เป็นคนแรกที่เขียนฝากไว้ได้เลย!</p>'; return; }
+      box.innerHTML = guestbookList.map((g) => `
+        <div class="p-3 rounded-2xl bg-white/[0.06] border border-white/10">
+          <div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-cyan-200">${escapeHtml(g.author_name)}</span><span class="text-[10px] text-slate-400">${formatThaiDate(g.created_at)}</span></div>
+          <p class="text-xs text-slate-100 mt-1 leading-relaxed break-words">${escapeHtml(g.message)}</p>
+        </div>
+      `).join('');
     }
-
     const gbDrawer = document.getElementById('guestbookDrawer');
-    document.getElementById('openGuestbookBtn').addEventListener('click', () => {
-      renderGuestbookDrawer();
-      gbDrawer.classList.remove('hidden');
-    });
+    document.getElementById('openGuestbookBtn').addEventListener('click', () => { renderGuestbookDrawer(); gbDrawer.classList.remove('hidden'); });
     document.getElementById('closeGuestbookBtn').addEventListener('click', () => gbDrawer.classList.add('hidden'));
     gbDrawer.addEventListener('click', (e) => { if (e.target === gbDrawer) gbDrawer.classList.add('hidden'); });
-
     document.getElementById('guestbookForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const author = document.getElementById('gbAuthorInput').value.trim();
       const message = document.getElementById('gbMessageInput').value.trim();
       if (!author || !message) return;
-
-      const btn = document.getElementById('gbSubmitBtn');
-      btn.disabled = true;
+      const btn = document.getElementById('gbSubmitBtn'); btn.disabled = true;
       try {
-        if (isDemoAlbum) {
-          guestbookList.unshift({ id: `local-${Date.now()}`, author_name: author, message, created_at: new Date().toISOString() });
-        } else {
-          const res = await fetch(`${WORKER_API_URL}/api/public/guestbook`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ owner_id: activeProfile.id, author_name: author, message }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'ส่งข้อความไม่สำเร็จ');
+        if (isDemoAlbum) guestbookList.unshift({ id: `local-${Date.now()}`, author_name: author, message, created_at: new Date().toISOString() });
+        else {
+          const res = await fetch(`${WORKER_API_URL}/api/public/guestbook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner_id: activeProfile.id, author_name: author, message }) });
+          const data = await res.json(); if (!res.ok) throw new Error(data.error || 'ส่งไม่สำเร็จ');
           guestbookList.unshift(data.entry);
         }
-        document.getElementById('gbMessageInput').value = '';
-        renderGuestbookDrawer();
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btn.disabled = false;
-      }
+        document.getElementById('gbMessageInput').value = ''; renderGuestbookDrawer();
+      } catch (err) { alert(err.message); } finally { btn.disabled = false; }
     });
 
     // =========================================================================
-    // LIGHTBOX & 100% ORIGINAL DOWNLOAD
+    // LIGHTBOX & ORIGINAL 100% DOWNLOAD
     // =========================================================================
     const lightbox = document.getElementById('lightbox');
-    const lightboxContentWrap = document.getElementById('lightboxContentWrap');
     const lightboxMediaBox = document.getElementById('lightboxMediaBox');
 
     function getDownloadExtension(item) {
-      const src = item.storage_path || item.file_url || '';
-      const cleanPath = src.split('?')[0].split('#')[0];
+      const cleanPath = (item.storage_path || item.file_url || '').split('?')[0].split('#')[0];
       const dot = cleanPath.lastIndexOf('.');
-      if (dot !== -1) {
-        const ext = cleanPath.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (ext.length >= 2 && ext.length <= 5) return ext;
-      }
+      if (dot !== -1) { const ext = cleanPath.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, ''); if (ext.length >= 2 && ext.length <= 5) return ext; }
       return item.file_type === 'video' ? 'mp4' : 'jpg';
     }
 
     async function downloadOriginalMedia(item, indexNum) {
       if (!item) return;
-      const ext = getDownloadExtension(item);
-      const filename = `HoloFram-memory-${indexNum + 1}.${ext}`;
+      const filename = `HoloFram-memory-${indexNum + 1}.${getDownloadExtension(item)}`;
       try {
-        const res = await fetch(item.file_url, { mode: 'cors' });
-        if (!res.ok) throw new Error('Download failed');
+        const res = await fetch(item.file_url, { mode: 'cors' }); if (!res.ok) throw new Error();
         const blob = await res.blob();
+        const file = new File([blob], filename, { type: blob.type || (item.file_type === 'video' ? 'video/mp4' : 'image/jpeg') });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+        }
         const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl; a.download = filename; a.click();
+        const a = document.createElement('a'); a.href = blobUrl; a.download = filename; a.click();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-      } catch {
-        window.open(item.file_url, '_blank', 'noopener');
-      }
+      } catch { window.open(item.file_url, '_blank', 'noopener'); }
     }
 
     function renderLightboxItem() {
-      const item = activeMedia[currentLightboxIndex];
-      if (!item) return;
+      const item = activeMedia[currentLightboxIndex]; if (!item) return;
       lightboxMediaBox.innerHTML = '';
-      if (item.file_type === 'video') {
-        const v = document.createElement('video');
-        v.src = item.file_url;
-        if (item.poster) v.poster = item.poster;
-        v.controls = true; v.autoplay = true; v.playsInline = true; v.muted = false;
-        lightboxMediaBox.appendChild(v);
-        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-      } else {
-        const img = document.createElement('img');
-        img.src = item.file_url; img.alt = item.caption || 'Memory';
-        lightboxMediaBox.appendChild(img);
-      }
+      lightboxMediaBox.appendChild(buildMediaFrameWithPins(item, true));
       document.getElementById('lightboxCaption').textContent = item.caption || '';
-      const tagStr = item.album_tag ? `🏷️ ${item.album_tag} • ` : '';
-      document.getElementById('lightboxDate').textContent = `${tagStr}${formatThaiDate(item.created_at)}`;
+      document.getElementById('lightboxDate').textContent = `${item.album_tag ? `🏷️ ${item.album_tag} • ` : ''}${formatThaiDate(item.created_at)}`;
       document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${activeMedia.length}`;
       document.getElementById('lightboxLikeCount').textContent = Number(item.likes_count || 0);
+      const pTags = Array.isArray(item.people_tags) ? item.people_tags : [];
+      document.getElementById('lightboxTagsCount').textContent = pTags.length;
+      document.getElementById('lightboxTagsToggleBtn').classList.toggle('hidden', pTags.length === 0);
     }
 
     window.openLightbox = function (index) {
       if (!activeMedia.length) return;
       currentLightboxIndex = Math.max(0, Math.min(activeMedia.length - 1, index));
-      pauseAllCanvasPreviews();
-      renderLightboxItem();
-      lightbox.classList.add('open');
+      pauseAllCanvasPreviews(); renderLightboxItem(); lightbox.classList.add('open');
     };
-
     function closeLightbox() {
-      const vid = lightboxMediaBox.querySelector('video');
-      if (vid) vid.pause();
-      lightbox.classList.remove('open');
-      currentLightboxIndex = -1;
-      setTimeout(() => { if (currentLightboxIndex === -1) lightboxMediaBox.innerHTML = ''; }, 280);
+      const v = lightboxMediaBox.querySelector('video'); if (v) v.pause();
+      lightbox.classList.remove('open'); currentLightboxIndex = -1;
+      setTimeout(() => { if (currentLightboxIndex === -1) lightboxMediaBox.innerHTML = ''; }, 260);
     }
-
     function navigateLightbox(step) {
       if (currentLightboxIndex === -1 || !activeMedia.length) return;
-      const prevVid = lightboxMediaBox.querySelector('video');
-      if (prevVid) prevVid.pause();
+      const v = lightboxMediaBox.querySelector('video'); if (v) v.pause();
       currentLightboxIndex = (currentLightboxIndex + step + activeMedia.length) % activeMedia.length;
       renderLightboxItem();
     }
@@ -1715,63 +1357,43 @@
       } else if (currentView === 'slideshow') {
         if (e.key === 'ArrowLeft') navigateSlide(-1);
         if (e.key === 'ArrowRight') navigateSlide(1);
-        if (e.key === 'Escape' && isKioskMode) exitKioskMode();
+        if (e.key === 'Escape') { if (isSlideFullscreen) exitSlideFullscreen(); if (isKioskMode) exitKioskMode(); }
       }
     });
 
     // =========================================================================
-    // DATA LOADER (Public Query + Privacy PIN Unlock Gate + Demo Fallback)
+    // INIT & PIN GATE
     // =========================================================================
     function finishGalleryInit() {
       applyFiltersAndRender();
       renderGuestbookDrawer();
       switchView(settings.default_view || 'spatial');
-      if (!rafId) {
-        lastFrameTime = performance.now();
-        rafId = requestAnimationFrame(animateSpatial);
-      }
+      if (!rafId) { lastFrameTime = performance.now(); rafId = requestAnimationFrame(animateSpatial); }
       const loader = document.getElementById('loadingOverlay');
-      if (loader) {
-        loader.style.opacity = '0';
-        setTimeout(() => loader.remove(), 400);
-      }
+      if (loader) { loader.style.opacity = '0'; setTimeout(() => loader.remove(), 400); }
     }
 
     function showPinLockGate(profile) {
-      const loader = document.getElementById('loadingOverlay');
-      if (loader) loader.remove();
+      const loader = document.getElementById('loadingOverlay'); if (loader) loader.remove();
       const modal = document.getElementById('pinLockModal');
       document.getElementById('pinOwnerHint').textContent = `อัลบั้มของ ${profile.display_name || profile.username} • กรอกรหัส PIN 4-6 หลัก`;
       modal.classList.remove('hidden');
-
-      const form = document.getElementById('pinUnlockForm');
-      const errEl = document.getElementById('pinErrorMsg');
-      form.onsubmit = async (e) => {
+      document.getElementById('pinUnlockForm').onsubmit = async (e) => {
         e.preventDefault();
-        errEl.classList.add('hidden');
-        const pin = document.getElementById('pinUnlockInput').value.trim();
-        const btn = document.getElementById('pinUnlockBtn');
-        btn.disabled = true;
-        btn.textContent = 'กำลังตรวจสอบ...';
+        const errEl = document.getElementById('pinErrorMsg'); errEl.classList.add('hidden');
+        const btn = document.getElementById('pinUnlockBtn'); btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...';
         try {
           const res = await fetch(`${WORKER_API_URL}/api/public/verify-pin`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: profile.username, pin }),
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: profile.username, pin: document.getElementById('pinUnlockInput').value.trim() }),
           });
           const data = await res.json();
           if (!res.ok || !data.valid) throw new Error(data.error || 'รหัส PIN ไม่ถูกต้อง');
           allMedia = Array.isArray(data.media) ? data.media : [];
           guestbookList = Array.isArray(data.guestbook) ? data.guestbook : [];
-          modal.classList.add('hidden');
-          finishGalleryInit();
-        } catch (err) {
-          errEl.textContent = err.message;
-          errEl.classList.remove('hidden');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'ปลดล็อกอัลบั้ม';
-        }
+          modal.classList.add('hidden'); finishGalleryInit();
+        } catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+        finally { btn.disabled = false; btn.textContent = 'ปลดล็อกอัลบั้ม'; }
       };
     }
 
@@ -1782,43 +1404,22 @@
 
       if (!forceDemo && usernameParam) {
         try {
-          const { data: profile, error: profErr } = await supabaseClient
-            .from('profiles')
-            .select('*')
-            .eq('username', usernameParam)
-            .maybeSingle();
-
+          const { data: profile, error: profErr } = await supabaseClient.from('profiles').select('*').eq('username', usernameParam).maybeSingle();
           if (!profErr && profile) {
             applyProfileAndTheme(profile, false);
-            if (settings.pin_enabled) {
-              showPinLockGate(profile);
-              return;
-            }
+            if (settings.pin_enabled) { showPinLockGate(profile); return; }
             const [mediaRes, gbRes] = await Promise.all([
-              supabaseClient
-                .from('media')
-                .select('*')
-                .eq('user_id', profile.id)
-                .order('is_pinned', { ascending: false })
-                .order('sort_order', { ascending: true })
-                .order('created_at', { ascending: false }),
-              supabaseClient
-                .from('guestbook')
-                .select('*')
-                .eq('owner_id', profile.id)
-                .order('created_at', { ascending: false }),
+              supabaseClient.from('media').select('*').eq('user_id', profile.id).order('is_pinned', { ascending: false }).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+              supabaseClient.from('guestbook').select('*').eq('owner_id', profile.id).order('created_at', { ascending: false }),
             ]);
             allMedia = mediaRes.data || [];
             guestbookList = gbRes.data || [];
             finishGalleryInit();
             return;
           }
-        } catch (err) {
-          console.warn('Gallery load warning, falling back to demo:', err);
-        }
+        } catch (err) { console.warn('Gallery load warning:', err); }
       }
 
-      // Demo Fallback
       applyProfileAndTheme(DEMO_PROFILE, true);
       allMedia = [...DEMO_MEDIA];
       guestbookList = [...DEMO_GUESTBOOK];
