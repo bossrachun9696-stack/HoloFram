@@ -50,6 +50,12 @@
     }
     .neon-cta:active { transform: scale(0.97); }
 
+    @keyframes gatePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.65), 0 16px 42px -8px rgba(var(--accent-rgb), 0.85); }
+      50% { transform: scale(1.035); box-shadow: 0 0 0 16px rgba(var(--accent-rgb), 0), 0 18px 46px -8px rgba(var(--accent-rgb), 0.95); }
+    }
+    .gate-btn-pulse { animation: gatePulse 2s ease-in-out infinite; }
+
     /* Clean Minimal Reticle */
     .scan-box {
       width: min(66vw, 260px);
@@ -79,12 +85,6 @@
       animation: scanLaser 2.2s ease-in-out infinite;
     }
 
-    @keyframes soundPulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.65); }
-      50% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0); }
-    }
-    .sound-pulse { animation: soundPulse 1.7s ease-in-out infinite; }
-
     /* Instant Floating Camera Fallback Stage */
     #instantStage {
       position: fixed; inset: 0; z-index: 12; display: none;
@@ -113,20 +113,12 @@
       animation: ringPulse 2.5s ease-in-out infinite;
     }
 
-    .spinner {
-      width: 18px; height: 18px; border-radius: 9999px;
-      border: 2.5px solid rgba(255, 255, 255, 0.22);
-      border-top-color: var(--accent);
-      animation: spin 0.75s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
     .a-enter-vr, .a-enter-ar { display: none !important; }
     #arSceneHost { position: fixed; inset: 0; z-index: 5; }
   </style>
 </head>
 <body>
-  <!-- Shared Video Source (No loop so 'ended' triggers Auto-Enter Gallery!) -->
+  <!-- Shared Video Source (No loop: redirects straight into gallery at 0s after ending!) -->
   <video id="holoSourceVideo"
          crossorigin="anonymous"
          playsinline
@@ -135,25 +127,31 @@
          muted
          class="hidden"></video>
 
-  <!-- 1. MindAR 3D Card Tracking Host (Auto-starts immediately — ZERO splash modal!) -->
+  <!-- 1. MindAR 3D Card Tracking Host (Camera boots live immediately behind the 1-tap button!) -->
   <div id="arSceneHost"></div>
 
-  <!-- 2. Instant Live-Camera Fallback Stage (If no targets.mind, camera blocked, or user taps fallback after 6s) -->
+  <!-- 2. Instant Live-Camera Fallback Stage (For chat links without card / no targets.mind) -->
   <div id="instantStage">
     <video id="liveCameraFeed" autoplay playsinline webkit-playsinline muted></video>
-    <div id="holoBaseRing"></div>
+    <div id="holoBaseRing" class="hidden"></div>
     <canvas id="instantHoloCanvas" width="432" height="768"></canvas>
   </div>
 
-  <!-- 3. Ultra-Brief Camera Boot Indicator (Disappears the moment camera opens) -->
-  <div id="bootPill" class="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4">
-    <div class="glass-hud px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-medium text-cyan-100">
-      <span class="spinner"></span>
-      <span id="bootPillText">กำลังเปิดกล้องส่องการ์ด...</span>
-    </div>
+  <!-- 3. SINGLE-BUTTON LIVE-CAMERA TAP GATE (1 tap anywhere unlocks iOS audio BEFORE hologram starts!) -->
+  <div id="tapStartGate"
+       class="fixed inset-0 z-25 flex flex-col items-center justify-center px-6 cursor-pointer bg-black/25 backdrop-blur-[2px] transition-opacity duration-200"
+       style="z-index: 25;">
+    <button id="tapStartBtn" type="button"
+            class="neon-cta gate-btn-pulse px-7 py-4 rounded-full text-base font-extrabold text-slate-950 flex items-center gap-2.5 cursor-pointer">
+      <span class="text-lg">🔊</span>
+      <span id="tapStartLabel">แตะเพื่อส่อง AR พร้อมเสียง</span>
+    </button>
+    <p class="mt-3.5 px-3.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-[11px] font-medium text-cyan-100/95">
+      แตะตรงไหนบนจอก็ได้ 1 ครั้ง ✨
+    </p>
   </div>
 
-  <!-- 4. Clean Scanning Reticle (Hidden immediately when card is detected) -->
+  <!-- 4. Clean Scanning Reticle (Shown after 1-tap while pointing camera at card) -->
   <div id="scanOverlay" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center pointer-events-none px-4">
     <div class="scan-box">
       <div class="scan-corner scan-tl"></div>
@@ -167,17 +165,7 @@
     </div>
   </div>
 
-  <!-- 5. Non-Blocking Tap-For-Sound Floating Pill (iOS Safari auto-unlock on tap anywhere) -->
-  <div id="tapSoundWrap" class="hidden fixed top-20 inset-x-0 z-30 flex justify-center pointer-events-none px-4"
-       style="top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem);">
-    <button id="tapSoundPill" type="button"
-            class="sound-pulse pointer-events-auto px-4 py-2 rounded-full text-xs font-bold text-slate-950 bg-cyan-300 shadow-2xl flex items-center gap-1.5 cursor-pointer">
-      <span>🔊</span>
-      <span>แตะเปิดเสียง</span>
-    </button>
-  </div>
-
-  <!-- 6. MINIMAL TOP HUD -->
+  <!-- 5. MINIMAL TOP HUD -->
   <header class="fixed top-0 inset-x-0 z-30 px-3 pt-3 pointer-events-none"
           style="padding-top: max(0.75rem, env(safe-area-inset-top));">
     <div class="max-w-lg mx-auto flex items-center justify-between gap-2 pointer-events-auto">
@@ -186,19 +174,18 @@
         <span id="ownerTitle" class="text-xs font-bold text-white truncate max-w-[140px]">HoloFram</span>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="muteToggleBtn" type="button" class="glass-hud w-8 h-8 rounded-full flex items-center justify-center text-xs cursor-pointer" title="เปิด/ปิดเสียง">🔇</button>
+      <div id="topControls" class="hidden flex items-center gap-1.5 shrink-0">
+        <button id="muteToggleBtn" type="button" class="glass-hud w-8 h-8 rounded-full flex items-center justify-center text-xs cursor-pointer" title="เปิด/ปิดเสียง">🔊</button>
         <button id="replayBtn" type="button" class="glass-hud w-8 h-8 rounded-full flex items-center justify-center text-xs cursor-pointer" title="ดูซ้ำ">🔁</button>
         <button id="keyModeBtn" type="button" class="glass-hud px-2.5 h-8 rounded-full text-[10px] font-semibold text-cyan-200 cursor-pointer" title="สลับโหมดตัดพื้นหลัง">🟢 เขียว</button>
       </div>
     </div>
   </header>
 
-  <!-- 7. CLEAN BOTTOM DOCK (6s Silent Fallback + Enter Gallery CTA) -->
+  <!-- 6. CLEAN BOTTOM DOCK (6s Silent Fallback + Enter Gallery CTA) -->
   <div id="bottomCtaDock" class="fixed bottom-4 inset-x-0 z-30 px-4 pointer-events-none"
        style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
     <div class="max-w-sm mx-auto space-y-2 pointer-events-auto">
-      <!-- Silent 6-Second Fallback Pill (Hidden at start so screen stays super clean!) -->
       <div class="flex justify-center">
         <button id="switchFloatModeBtn" type="button"
                 class="hidden glass-hud px-3.5 py-1.5 rounded-full text-[11px] font-medium text-cyan-200 hover:text-white cursor-pointer transition">
@@ -218,7 +205,9 @@
 
   <script>
     // =========================================================================
-    // ZERO-SPLASH INSTANT WEBAR ENGINE (Scan QR -> Auto-Open Camera -> Auto-Enter Gallery)
+    // 1-TAP LIVE-CAMERA SOUND-UNLOCK WEBAR ENGINE
+    // Live camera opens behind 1 glowing button -> 1 tap unlocks iOS audio ->
+    // Point at card -> Hologram plays WITH FULL SOUND from 0.00s -> 0s auto-enter gallery!
     // =========================================================================
     const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
     const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
@@ -249,9 +238,11 @@
     let webglProgramRef = null;
     let aframeShaderUniforms = null;
     let noCardTimer = null;
-    let hasPlayedOnce = false;
+
+    let hasTappedGate = false;
+    let cardCurrentlyFound = false;
+    let hasPlayedHologram = false;
     let isRedirecting = false;
-    let soundUnlockedByUser = false;
 
     const holoVideo = document.getElementById('holoSourceVideo');
     const galleryTargetUrl = usernameParam
@@ -363,66 +354,84 @@
       if (aframeShaderUniforms) aframeShaderUniforms.uMode.value = modeToInt(keyMode);
     }
 
-    function syncAudioIndicators() {
-      document.getElementById('muteToggleBtn').textContent = holoVideo.muted ? '🔇' : '🔊';
-      const showTapPill = holoVideo.muted && !holoVideo.paused && !soundUnlockedByUser;
-      document.getElementById('tapSoundWrap').classList.toggle('hidden', !showTapPill);
+    function setHoloPlaneVisible(show) {
+      const plane = document.getElementById('holoPlane');
+      const ring = document.getElementById('holoCardRing');
+      if (plane) plane.setAttribute('visible', show ? 'true' : 'false');
+      if (ring) ring.setAttribute('visible', show ? 'true' : 'false');
     }
 
-    // Play hologram video immediately: tries unmuted first; if iOS blocks sound, plays muted instantly + shows tiny tap-for-sound pill!
-    function playHoloSmart(restart = false) {
+    function playHologramNow(restart = true) {
       if (restart) holoVideo.currentTime = 0;
-
-      // Try unmuted first if user already tapped or browser allows it
       holoVideo.muted = false;
-      const p = holoVideo.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          hasPlayedOnce = true;
-          soundUnlockedByUser = true;
-          syncAudioIndicators();
-        }).catch(() => {
-          // Browser requires tap for audio -> start playing immediately muted so character runs out with ZERO delay!
-          holoVideo.muted = true;
-          holoVideo.play().then(() => {
-            hasPlayedOnce = true;
-            syncAudioIndicators();
+      document.getElementById('muteToggleBtn').textContent = '🔊';
+      setHoloPlaneVisible(true);
+      hasPlayedHologram = true;
+      holoVideo.play().catch(() => {
+        holoVideo.muted = true;
+        document.getElementById('muteToggleBtn').textContent = '🔇';
+        holoVideo.play().catch(() => {});
+      });
+    }
+
+    // =========================================================================
+    // SINGLE-TAP AUDIO UNLOCK HANDLER (Guaranteed iOS Safari sound from 0.00s!)
+    // =========================================================================
+    function handleOneTapUnlock() {
+      if (hasTappedGate) return;
+      hasTappedGate = true;
+
+      // Hide the 1-tap gate immediately
+      const gate = document.getElementById('tapStartGate');
+      gate.classList.add('hidden');
+      document.getElementById('topControls').classList.remove('hidden');
+
+      // Synchronously unlock iOS Safari audio inside the user click gesture!
+      holoVideo.muted = false;
+      holoVideo.currentTime = 0;
+      document.getElementById('muteToggleBtn').textContent = '🔊';
+
+      const playPromise = holoVideo.play();
+      if (activeMode === 'mindar' && !cardCurrentlyFound) {
+        // Card not yet in frame -> pause right after unlocking audio so it starts cleanly from 0.00s WITH SOUND when card appears!
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(() => {
+            if (!cardCurrentlyFound && activeMode === 'mindar') {
+              holoVideo.pause();
+              holoVideo.currentTime = 0;
+            }
           }).catch(() => {});
-        });
+        } else {
+          holoVideo.pause();
+          holoVideo.currentTime = 0;
+        }
+        document.getElementById('scanOverlay').classList.remove('hidden');
+        startNoCardFallbackTimer();
+      } else if (activeMode === 'mindar' && cardCurrentlyFound) {
+        // Card is ALREADY in frame -> show hologram & play immediately with full sound!
+        document.getElementById('scanOverlay').classList.add('hidden');
+        setHoloPlaneVisible(true);
+        hasPlayedHologram = true;
+      } else {
+        // Instant camera mode -> reveal ring & play hologram immediately with full sound!
+        document.getElementById('holoBaseRing').classList.remove('hidden');
+        hasPlayedHologram = true;
+        startInstantRenderLoop();
       }
     }
 
-    // Global 1-tap sound unlock anywhere on screen (for iOS Safari)
-    function unlockSoundOnTap(ev) {
-      if (ev.target && ev.target.closest('#muteToggleBtn, #enterGalleryBtn')) return;
-      if (!holoVideo.muted) return;
-      soundUnlockedByUser = true;
-      holoVideo.muted = false;
-      holoVideo.play().catch(() => {});
-      syncAudioIndicators();
-    }
-    document.addEventListener('pointerdown', unlockSoundOnTap, { passive: true });
-
-    document.getElementById('tapSoundPill').addEventListener('click', (e) => {
-      e.stopPropagation();
-      soundUnlockedByUser = true;
-      holoVideo.muted = false;
-      holoVideo.play().catch(() => {});
-      syncAudioIndicators();
-    });
+    document.getElementById('tapStartGate').addEventListener('click', handleOneTapUnlock);
 
     document.getElementById('muteToggleBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      soundUnlockedByUser = true;
       holoVideo.muted = !holoVideo.muted;
+      document.getElementById('muteToggleBtn').textContent = holoVideo.muted ? '🔇' : '🔊';
       if (!holoVideo.muted) holoVideo.play().catch(() => {});
-      syncAudioIndicators();
     });
 
     document.getElementById('replayBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      soundUnlockedByUser = true;
-      playHoloSmart(true);
+      playHologramNow(true);
     });
 
     document.getElementById('keyModeBtn').addEventListener('click', (e) => {
@@ -433,30 +442,34 @@
     });
 
     // =========================================================================
-    // INSTANT AUTO-ENTER GALLERY THE MOMENT GREETING VIDEO FINISHES (0s delay!)
+    // INSTANT 0-SECOND REDIRECT INTO GALLERY WHEN GREETING VIDEO FINISHES!
     // =========================================================================
     holoVideo.addEventListener('ended', () => {
-      if (disableAutoRedirect || !hasPlayedOnce || isRedirecting) return;
+      if (disableAutoRedirect || !hasTappedGate || !hasPlayedHologram || isRedirecting) return;
       isRedirecting = true;
       window.location.href = galleryTargetUrl;
     });
 
     // =========================================================================
-    // MODE A: ZERO-SPLASH MINDAR 3D CARD SCANNER (Opens camera immediately!)
+    // MODE A: MINDAR 3D CARD SCANNER (Live camera boots behind the 1-tap button)
     // =========================================================================
     function clearNoCardTimer() {
       if (noCardTimer) { clearTimeout(noCardTimer); noCardTimer = null; }
+    }
+
+    function startNoCardFallbackTimer() {
+      clearNoCardTimer();
+      noCardTimer = setTimeout(() => {
+        if (activeMode === 'mindar' && !hasPlayedHologram) {
+          document.getElementById('switchFloatModeBtn').classList.remove('hidden');
+        }
+      }, 6000);
     }
 
     function startMindARMode() {
       activeMode = 'mindar';
       stopInstantCameraMode();
       clearNoCardTimer();
-
-      document.getElementById('bootPill').classList.remove('hidden');
-      document.getElementById('bootPillText').textContent = 'กำลังเปิดกล้องส่องการ์ด...';
-      document.getElementById('scanOverlay').classList.add('hidden');
-      document.getElementById('switchFloatModeBtn').classList.add('hidden');
 
       const host = document.getElementById('arSceneHost');
       const accent = profileData.accent_color || '#22d3ee';
@@ -470,10 +483,11 @@
           device-orientation-permission-ui="enabled: false">
           <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
           <a-entity id="arCardAnchor" mindar-image-target="targetIndex: 0">
-            <a-ring position="0 -0.45 0.04" rotation="0 0 0" radius-inner="0.34" radius-outer="0.41"
+            <a-ring id="holoCardRing" visible="false" position="0 -0.45 0.04" rotation="0 0 0" radius-inner="0.34" radius-outer="0.41"
                     material="color: ${accent}; opacity: 0.78; transparent: true; side: double;"
                     animation="property: scale; from: 0.94 0.94 1; to: 1.06 1.06 1; dir: alternate; dur: 1400; loop: true"></a-ring>
             <a-plane id="holoPlane"
+                     visible="false"
                      position="0 0.35 0.12"
                      width="1.05"
                      height="1.86"
@@ -487,46 +501,34 @@
       const anchor = document.getElementById('arCardAnchor');
       const scanOverlay = document.getElementById('scanOverlay');
 
-      // Guard if camera is blocked (e.g., in-app webview or denied) -> switch cleanly to Instant Hologram!
-      const bootFallbackGuard = setTimeout(() => {
-        if (activeMode === 'mindar' && !document.getElementById('bootPill').classList.contains('hidden')) {
-          document.getElementById('bootPill').classList.add('hidden');
-          scanOverlay.classList.remove('hidden');
-        }
-      }, 4500);
-
-      sceneEl.addEventListener('arReady', () => {
-        clearTimeout(bootFallbackGuard);
-        document.getElementById('bootPill').classList.add('hidden');
-        scanOverlay.classList.remove('hidden');
-        // Silent 6-second fallback: ONLY reveal "ไม่ใช้การ์ด" button if visitor hasn't found card after 6s
-        clearNoCardTimer();
-        noCardTimer = setTimeout(() => {
-          if (activeMode === 'mindar' && !hasPlayedOnce) {
-            document.getElementById('switchFloatModeBtn').classList.remove('hidden');
-          }
-        }, 6000);
-      });
-
       sceneEl.addEventListener('arError', () => {
-        clearTimeout(bootFallbackGuard);
         clearNoCardTimer();
         startInstantCameraMode();
       });
 
       anchor.addEventListener('targetFound', () => {
+        cardCurrentlyFound = true;
         clearNoCardTimer();
-        document.getElementById('bootPill').classList.add('hidden');
-        scanOverlay.classList.add('hidden');
         document.getElementById('switchFloatModeBtn').classList.add('hidden');
-        playHoloSmart(true);
+        if (!hasTappedGate) {
+          // Card already spotted while user is about to tap the single glowing button!
+          document.getElementById('tapStartLabel').textContent = 'เจอการ์ดแล้ว! แตะเปิดพร้อมเสียง';
+          return;
+        }
+        scanOverlay.classList.add('hidden');
+        playHologramNow(true);
       });
 
       anchor.addEventListener('targetLost', () => {
+        cardCurrentlyFound = false;
+        if (!hasTappedGate) {
+          document.getElementById('tapStartLabel').textContent = 'แตะเพื่อส่อง AR พร้อมเสียง';
+          return;
+        }
         if (!isRedirecting) {
+          setHoloPlaneVisible(false);
           scanOverlay.classList.remove('hidden');
           holoVideo.pause();
-          document.getElementById('tapSoundWrap').classList.add('hidden');
         }
       });
     }
@@ -581,35 +583,12 @@
       };
     }
 
-    async function startInstantCameraMode() {
-      activeMode = 'instant';
-      clearNoCardTimer();
-      const host = document.getElementById('arSceneHost');
-      if (host.innerHTML) host.innerHTML = '';
-
-      document.getElementById('bootPill').classList.add('hidden');
-      document.getElementById('scanOverlay').classList.add('hidden');
-      document.getElementById('switchFloatModeBtn').classList.add('hidden');
-      document.getElementById('instantStage').classList.add('active');
-
-      try {
-        if (navigator.mediaDevices?.getUserMedia) {
-          cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false,
-          });
-          document.getElementById('liveCameraFeed').srcObject = cameraStream;
-        }
-      } catch {
-        // Gracefully plays hologram over neon dark cyber backdrop if camera unavailable
-      }
-
+    function startInstantRenderLoop() {
       if (!webglProgramRef) webglProgramRef = initInstantWebGLCanvas();
-      playHoloSmart(true);
-
+      cancelAnimationFrame(instantRafId);
       const renderLoop = (t) => {
         if (activeMode !== 'instant') return;
-        if (webglProgramRef && holoVideo.readyState >= 2) {
+        if (webglProgramRef && holoVideo.readyState >= 2 && hasTappedGate) {
           const { gl, tex, uMode, uTime } = webglProgramRef;
           gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
           gl.clearColor(0, 0, 0, 0);
@@ -625,6 +604,37 @@
       instantRafId = requestAnimationFrame(renderLoop);
     }
 
+    async function startInstantCameraMode() {
+      activeMode = 'instant';
+      clearNoCardTimer();
+      const host = document.getElementById('arSceneHost');
+      if (host.innerHTML) host.innerHTML = '';
+
+      document.getElementById('scanOverlay').classList.add('hidden');
+      document.getElementById('switchFloatModeBtn').classList.add('hidden');
+      document.getElementById('instantStage').classList.add('active');
+
+      try {
+        if (navigator.mediaDevices?.getUserMedia) {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+          document.getElementById('liveCameraFeed').srcObject = cameraStream;
+        }
+      } catch {
+        // Gracefully uses dark cyber backdrop if camera unavailable
+      }
+
+      if (hasTappedGate) {
+        document.getElementById('holoBaseRing').classList.remove('hidden');
+        playHologramNow(true);
+        startInstantRenderLoop();
+      } else {
+        document.getElementById('tapStartLabel').textContent = 'แตะเพื่อดูโฮโลแกรมพร้อมเสียง';
+      }
+    }
+
     function stopInstantCameraMode() {
       cancelAnimationFrame(instantRafId);
       document.getElementById('instantStage').classList.remove('active');
@@ -636,12 +646,12 @@
 
     document.getElementById('switchFloatModeBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      soundUnlockedByUser = true;
+      hasTappedGate = true;
       startInstantCameraMode();
     });
 
     // =========================================================================
-    // INIT: FETCH OWNER PROFILE & LAUNCH IMMEDIATELY WITH ZERO EXTRA CLICKS!
+    // INIT: FETCH OWNER PROFILE & BOOT LIVE CAMERA BEHIND THE 1-TAP BUTTON
     // =========================================================================
     async function initWebAR() {
       if (usernameParam) {
@@ -677,7 +687,7 @@
       holoVideo.src = arVideoUrl;
       holoVideo.load();
 
-      // AUTO-LAUNCH IMMEDIATELY (Zero Splash Modal!)
+      // Boot live camera immediately behind the 1-tap glowing button!
       if (arMindUrl && !forceInstant) startMindARMode();
       else startInstantCameraMode();
     }
