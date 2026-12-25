@@ -953,6 +953,7 @@
     let generatedQrBlob = null;
     let generatedQrObjectUrl = '';
     let generatedQrFilename = 'HoloFram-QR.png';
+    let arTargetDirty = false;
 
     // People Tagging Modal State
     let taggingMediaId = null;
@@ -1392,17 +1393,18 @@
           const cleaned = input.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
           if (input.value !== cleaned) input.value = cleaned;
         }
+        arTargetDirty = true;
         syncPreviewUI();
       });
     });
 
-    accentColorInput.addEventListener('input', (e) => applyAccentColor(e.target.value));
+    accentColorInput.addEventListener('input', (e) => { arTargetDirty = true; applyAccentColor(e.target.value); });
     accentHexInput.addEventListener('input', (e) => {
       let v = e.target.value.trim();
       if (!v.startsWith('#')) v = '#' + v;
-      if (/^#[0-9A-Fa-f]{6}$/.test(v)) applyAccentColor(v);
+      if (/^#[0-9A-Fa-f]{6}$/.test(v)) { arTargetDirty = true; applyAccentColor(v); }
     });
-    document.querySelectorAll('#neonSwatches button').forEach((btn) => btn.addEventListener('click', () => applyAccentColor(btn.dataset.color)));
+    document.querySelectorAll('#neonSwatches button').forEach((btn) => btn.addEventListener('click', () => { arTargetDirty = true; applyAccentColor(btn.dataset.color); }));
 
     document.querySelectorAll('#bgModePicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.bg_mode = btn.dataset.bgMode; syncStudioControlsUI(); }));
     document.getElementById('bgDimInput').addEventListener('input', (e) => { studioSettings.bg_dim = Number(e.target.value); document.getElementById('bgDimVal').textContent = `${studioSettings.bg_dim}%`; });
@@ -1413,7 +1415,7 @@
     document.querySelectorAll('#driftSpeedPicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.drift_speed = btn.dataset.driftSpeed; syncStudioControlsUI(); }));
     document.querySelectorAll('#defaultViewPicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.default_view = btn.dataset.view; syncStudioControlsUI(); }));
     document.querySelectorAll('#slideIntervalPicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.slideshow_interval = Number(btn.dataset.interval); syncStudioControlsUI(); }));
-    document.querySelectorAll('#qrTemplatePicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.qr_template = btn.dataset.qrTpl; syncStudioControlsUI(); }));
+    document.querySelectorAll('#qrTemplatePicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.qr_template = btn.dataset.qrTpl; arTargetDirty = true; syncStudioControlsUI(); }));
     document.getElementById('reactionsEnabledToggle').addEventListener('change', (e) => { studioSettings.reactions_enabled = e.target.checked; });
     document.getElementById('guestbookEnabledToggle').addEventListener('change', (e) => { studioSettings.guestbook_enabled = e.target.checked; });
     document.getElementById('arEnabledToggle').addEventListener('change', (e) => {
@@ -1511,17 +1513,17 @@
     document.getElementById('qrCoverFileInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       if (!file.type.startsWith('image/')) { showToast('กรุณาเลือกรูปภาพเท่านั้น', 'error'); return; }
-      if (isDemoMode) { studioSettings.qr_cover_url = URL.createObjectURL(file); syncStudioControlsUI(); e.target.value = ''; return; }
+      if (isDemoMode) { studioSettings.qr_cover_url = URL.createObjectURL(file); arTargetDirty = true; syncStudioControlsUI(); e.target.value = ''; return; }
       qrCoverStatus.textContent = 'กำลังอัปโหลดรูปปก...';
       try {
         const res = await uploadRawFileToWorker('/api/profile/asset/qr_cover', file, null, (r) => { qrCoverStatus.textContent = `กำลังอัปโหลด ${Math.round(r * 100)}%`; });
-        currentProfile = res.profile; studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) }; syncStudioControlsUI();
+        currentProfile = res.profile; studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) }; arTargetDirty = true; syncStudioControlsUI();
         showToast('เปลี่ยนรูปปกการ์ด QR แล้ว!');
       } catch (err) { showToast(err.message, 'error'); syncStudioControlsUI(); } finally { e.target.value = ''; }
     });
     resetQrCoverBtn.addEventListener('click', async () => {
-      if (isDemoMode) { studioSettings.qr_cover_url = ''; syncStudioControlsUI(); return; }
-      try { const { profile } = await workerFetchJson('/api/profile/asset/qr_cover', { method: 'DELETE' }); currentProfile = profile; studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) }; syncStudioControlsUI(); } catch (err) { showToast(err.message, 'error'); }
+      if (isDemoMode) { studioSettings.qr_cover_url = ''; arTargetDirty = true; syncStudioControlsUI(); return; }
+      try { const { profile } = await workerFetchJson('/api/profile/asset/qr_cover', { method: 'DELETE' }); currentProfile = profile; studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) }; arTargetDirty = true; syncStudioControlsUI(); } catch (err) { showToast(err.message, 'error'); }
     });
 
     avatarFileInput.addEventListener('change', async (e) => {
@@ -1614,8 +1616,75 @@
       } catch (err) { showToast(err.message, 'error'); }
     });
 
-    // 1-Click In-Browser MindAR targets.mind Auto-Compiler!
+    // 1-Click In-Browser MindAR targets.mind Auto-Compiler (Shared by both Compile Button & Save QR Card!)
     let cachedMindArCompilerClass = null;
+
+    async function compileAndUploadArTargetFromCanvas(canvas, onStatus) {
+      const report = (pct, label) => { if (typeof onStatus === 'function') onStatus(pct, label); };
+      report(15, 'กำลังเตรียมภาพการ์ดสำหรับ WebAR...');
+
+      const smallCanvas = document.createElement('canvas');
+      smallCanvas.width = 600;
+      smallCanvas.height = 800;
+      smallCanvas.getContext('2d').drawImage(canvas, 0, 0, 600, 800);
+
+      const targetImg = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('ไม่สามารถอ่านภาพการ์ด QR ได้'));
+        im.src = smallCanvas.toDataURL('image/jpeg', 0.92);
+      });
+
+      if (!cachedMindArCompilerClass) {
+        report(22, 'กำลังโหลดตัวแปลง MindAR Compiler...');
+        const mod = await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+        cachedMindArCompilerClass = mod.Compiler || window.MINDAR?.IMAGE?.Compiler;
+        if (!cachedMindArCompilerClass) throw new Error('ไม่พบ MindAR Compiler ในโมดูล');
+      }
+
+      report(28, 'กำลังวิเคราะห์จุดเด่นบนการ์ด QR เพื่อสร้าง targets.mind...');
+      const compiler = new cachedMindArCompilerClass();
+      await compiler.compileImageTargets([targetImg], (progress) => {
+        report(28 + progress * 0.58, `กำลังสร้างจุดล็อก AR 3 มิติ (${Math.round(progress)}%)...`);
+      });
+      const exportedBuffer = await compiler.exportData();
+      const mindBlob = new Blob([exportedBuffer], { type: 'application/octet-stream' });
+      const mindFile = new File([mindBlob], 'targets.mind', { type: 'application/octet-stream' });
+      const kb = Math.max(1, Math.round(mindFile.size / 1024));
+
+      if (isDemoMode) {
+        report(100, `แปลงไฟล์ targets.mind สำเร็จ! (${kb} KB)`);
+        studioSettings.ar_mind_url = URL.createObjectURL(mindBlob);
+        arTargetDirty = false;
+        syncStudioControlsUI();
+        return { kb, demo: true };
+      }
+
+      report(88, `กำลังอัปโหลด targets.mind (${kb} KB) ขึ้น Cloudflare R2...`);
+      const res = await uploadRawFileToWorker('/api/profile/asset/ar_mind', mindFile, null, (r) => {
+        report(88 + r * 10, `กำลังอัปโหลด targets.mind ขึ้น R2 (${Math.round(r * 100)}%)...`);
+      });
+
+      const { profile: updatedProfile } = await workerFetchJson('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gallery_settings: {
+            ar_enabled: true,
+            ar_key_mode: studioSettings.ar_key_mode || 'green',
+            ar_cta_text: (studioSettings.ar_cta_text || '').trim(),
+          },
+        }),
+      });
+
+      currentProfile = updatedProfile || res.profile;
+      studioSettings = { ...DEFAULT_SETTINGS, ...(currentProfile.gallery_settings || {}) };
+      arTargetDirty = false;
+      report(100, `อัปโหลด targets.mind (${kb} KB) ขึ้น R2 สำเร็จ!`);
+      syncStudioControlsUI();
+      return { kb, demo: false };
+    }
+
     document.getElementById('compileArTargetBtn').addEventListener('click', async () => {
       const btn = document.getElementById('compileArTargetBtn');
       const progWrap = document.getElementById('arCompileProgressWrap');
@@ -1637,81 +1706,15 @@
       setCompileProg(5, 'กำลังเตรียมการ์ด QR (ตั้งลิงก์เป็นหน้า WebAR)...');
 
       try {
-        // Ensure QR card encodes ar-intro.html so compiled target matches printed card 100%
         if (!studioSettings.ar_enabled) {
           studioSettings.ar_enabled = true;
           syncStudioControlsUI();
         }
-
-        // 1. Render Full-Bleed QR Card Canvas
         const { canvas } = await renderQrCardCanvas();
-        setCompileProg(15, 'กำลังปรับขนาดการ์ดให้เหมาะกับการจับภาพ 3D...');
-
-        // Downscale 1200x1600 -> 600x800 (same 3:4 aspect ratio, crisp & fast in browser)
-        const smallCanvas = document.createElement('canvas');
-        smallCanvas.width = 600;
-        smallCanvas.height = 800;
-        const sctx = smallCanvas.getContext('2d');
-        sctx.drawImage(canvas, 0, 0, 600, 800);
-
-        const targetImg = await new Promise((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => reject(new Error('ไม่สามารถอ่านภาพการ์ด QR ได้'));
-          im.src = smallCanvas.toDataURL('image/jpeg', 0.92);
-        });
-
-        // 2. Lazy-load MindAR Compiler ESM module from jsDelivr
-        if (!cachedMindArCompilerClass) {
-          setCompileProg(22, 'กำลังโหลดตัวแปลง MindAR Compiler...');
-          const mod = await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
-          cachedMindArCompilerClass = mod.Compiler || window.MINDAR?.IMAGE?.Compiler;
-          if (!cachedMindArCompilerClass) throw new Error('ไม่พบ MindAR Compiler ในโมดูล');
-        }
-
-        // 3. Compile image target into targets.mind binary
-        setCompileProg(28, 'กำลังวิเคราะห์จุดเด่นบนการ์ด QR เพื่อสร้าง targets.mind...');
-        const compiler = new cachedMindArCompilerClass();
-        await compiler.compileImageTargets([targetImg], (progress) => {
-          setCompileProg(28 + progress * 0.58, `กำลังสร้างจุดล็อก AR 3 มิติ (${Math.round(progress)}%)...`);
-        });
-        const exportedBuffer = await compiler.exportData();
-        const mindBlob = new Blob([exportedBuffer], { type: 'application/octet-stream' });
-        const mindFile = new File([mindBlob], 'targets.mind', { type: 'application/octet-stream' });
-        const kb = Math.max(1, Math.round(mindFile.size / 1024));
-
-        if (isDemoMode) {
-          setCompileProg(100, `แปลงไฟล์ targets.mind สำเร็จ! (${kb} KB)`);
-          studioSettings.ar_mind_url = URL.createObjectURL(mindBlob);
-          syncStudioControlsUI();
-          showToast(`⚡ แปลง targets.mind สำเร็จในเบราว์เซอร์ (${kb} KB)! พร้อมใช้งานจริงเมื่อล็อกอิน`);
-          return;
-        }
-
-        // 4. Upload targets.mind to Cloudflare R2 + enable ar_enabled in profile
-        setCompileProg(88, `กำลังอัปโหลด targets.mind (${kb} KB) ขึ้น Cloudflare R2...`);
-        const res = await uploadRawFileToWorker('/api/profile/asset/ar_mind', mindFile, null, (r) => {
-          setCompileProg(88 + r * 10, `กำลังอัปโหลด targets.mind ขึ้น R2 (${Math.round(r * 100)}%)...`);
-        });
-
-        // Persist ar_enabled = true as well
-        const { profile: updatedProfile } = await workerFetchJson('/api/profile', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gallery_settings: {
-              ar_enabled: true,
-              ar_key_mode: studioSettings.ar_key_mode || 'green',
-              ar_cta_text: (studioSettings.ar_cta_text || '').trim(),
-            },
-          }),
-        });
-
-        currentProfile = updatedProfile || res.profile;
-        studioSettings = { ...DEFAULT_SETTINGS, ...(currentProfile.gallery_settings || {}) };
-        setCompileProg(100, `อัปโหลด targets.mind (${kb} KB) ขึ้น R2 สำเร็จ!`);
-        syncStudioControlsUI();
-        showToast(`⚡ แปลงและบันทึก targets.mind (${kb} KB) สำเร็จ! การ์ด QR พร้อมสแกน WebAR แล้ว`);
+        const { kb, demo } = await compileAndUploadArTargetFromCanvas(canvas, setCompileProg);
+        showToast(demo
+          ? `⚡ แปลง targets.mind สำเร็จในเบราว์เซอร์ (${kb} KB)! พร้อมใช้งานจริงเมื่อล็อกอิน`
+          : `⚡ แปลงและบันทึก targets.mind (${kb} KB) สำเร็จ! การ์ด QR พร้อมสแกน WebAR แล้ว`);
       } catch (err) {
         console.error(err);
         showToast('แปลงไฟล์ targets.mind ไม่สำเร็จ: ' + (err.message || err), 'error');
@@ -1933,6 +1936,18 @@
 
       try {
         const { canvas, username, tpl } = await renderQrCardCanvas();
+
+        // 1-Click Magic: If WebAR is enabled & targets.mind is missing or card changed, auto-compile & sync it right now!
+        if (studioSettings.ar_enabled && (!studioSettings.ar_mind_url || arTargetDirty)) {
+          try {
+            const { kb } = await compileAndUploadArTargetFromCanvas(canvas, (pct) => {
+              btn.innerHTML = `<span class="spinner"></span><span>⚡ อัปเดต WebAR + สร้างการ์ด (${Math.round(pct)}%)...</span>`;
+            });
+            showToast(`⚡ ซิงก์ไฟล์ WebAR (${kb} KB) ให้ตรงกับการ์ดใบนี้แล้ว!`);
+          } catch (arErr) {
+            console.warn('Auto WebAR compile skipped:', arErr);
+          }
+        }
 
         // Convert to real PNG Blob + Show Save-to-Photos Modal
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 1.0));
