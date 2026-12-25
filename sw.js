@@ -1,9 +1,10 @@
-const CACHE_NAME = 'holofram-pwa-v3';
+const CACHE_NAME = 'holofram-pwa-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './admin.html',
   './gallery.html',
+  './ar-intro.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

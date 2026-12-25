@@ -382,7 +382,8 @@
                 class="accent-btn w-full max-w-[340px] mt-4 py-3.5 px-5 rounded-2xl text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 cursor-pointer">
           <span>🖼️ บันทึกรูปการ์ดลงคลังภาพ (PNG)</span>
         </button>
-        <p class="text-[11px] text-slate-400 mt-2 text-center">รองรับบันทึกลง Photos มือถือ (iOS/Android) และดาวน์โหลดลงคอมทันที</p>
+        <p id="qrTargetModeBadge" class="text-[11px] text-cyan-300 mt-2 text-center font-medium">🌌 ลิงก์ใน QR: เปิดแกลเลอรี 3D โดยตรง</p>
+        <p class="text-[11px] text-slate-400 mt-1 text-center">รองรับบันทึกลง Photos มือถือ (iOS/Android) และดาวน์โหลดลงคอมทันที</p>
       </section>
     </div>
 
@@ -588,6 +589,105 @@
           </div>
         </div>
       </div>
+
+      <!-- 8. WEBAR HOLOGRAM WELCOME STUDIO (Multi-User Default Video + 1-Click Auto targets.mind Compiler) -->
+      <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-950/35 via-slate-900/50 to-indigo-950/35 border border-cyan-400/25 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <span>✨</span>
+              <span>8. หน้าต้อนรับ WebAR โฮโลแกรมทะลุการ์ด (ทุกคนใช้ได้ทันที)</span>
+            </h3>
+            <p class="text-[11px] text-slate-300/90 mt-0.5">เมื่อเปิดใช้งาน การ์ด QR จะพาผู้สแกนเข้าหน้า WebAR ต้อนรับแบบโฮโลแกรมทะลุฉากเขียว พร้อมปุ่มเข้าสู่แกลเลอรี 3 มิติของคุณ</p>
+          </div>
+          <label class="inline-flex items-center gap-2.5 cursor-pointer shrink-0 px-3.5 py-2 rounded-xl bg-black/40 border border-cyan-400/30">
+            <span class="text-xs font-semibold text-cyan-200">เปิด WebAR บน QR</span>
+            <input id="arEnabledToggle" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-white/15 rounded-full peer peer-checked:bg-cyan-400 relative after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <!-- Left: AR Video Preview + Custom Upload + Key Mode + CTA Text -->
+          <div class="lg:col-span-6 space-y-3">
+            <div class="flex items-start gap-3 p-3 rounded-2xl bg-black/35 border border-white/10">
+              <video id="adminArVideoPreview" controls muted playsinline loop crossorigin="anonymous"
+                     class="w-24 h-40 rounded-xl object-cover bg-black border border-white/15 shrink-0"></video>
+              <div class="flex-1 min-w-0 space-y-2">
+                <p class="text-xs font-semibold text-white">วิดีโอต้อนรับโฮโลแกรม (แนวตั้ง 9:16)</p>
+                <p id="arVideoStatus" class="text-[11px] text-cyan-300 leading-relaxed">✨ ใช้วิดีโอต้อนรับส่วนกลาง (พร้อมใช้ทันที)</p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <label for="arVideoFileInput" class="px-3 py-1.5 rounded-xl text-[11px] font-medium bg-white/10 hover:bg-white/15 border border-white/15 text-white cursor-pointer transition">🎬 อัปโหลดวิดีโอ AR เอง</label>
+                  <input id="arVideoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" />
+                  <button id="deleteArVideoBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 cursor-pointer transition">ใช้วิดีโอหลัก</button>
+                </div>
+                <p class="text-[10px] text-slate-400">ไม่ต้องอัปโหลดก็ได้! ระบบมีวิดีโอต้อนรับฉากเขียวส่วนกลางให้ทุกคนใช้ฟรี</p>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-[11px] text-slate-300 font-medium">โหมดเจาะพื้นหลังโปร่งแสง (Chroma Key)</p>
+              <div class="grid grid-cols-3 gap-2" id="arKeyModePicker">
+                <button type="button" data-ar-key="green" class="option-chip active py-2 px-2 rounded-xl text-[11px] font-medium cursor-pointer">🟢 จอเขียว (แนะนำ)</button>
+                <button type="button" data-ar-key="blue" class="option-chip py-2 px-2 rounded-xl text-[11px] font-medium cursor-pointer">🔵 พื้นน้ำเงินเข้ม</button>
+                <button type="button" data-ar-key="hologram" class="option-chip py-2 px-2 rounded-xl text-[11px] font-medium cursor-pointer">✨ โฮโลแกรมใส</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="arCtaTextInput" class="block text-[11px] text-slate-300 font-medium mb-1">ข้อความปุ่มเข้าชมแกลเลอรี (ด้านล่างจอ AR)</label>
+              <input id="arCtaTextInput" type="text" maxlength="60" placeholder="🌌 เข้าชมแกลเลอรีรูปและวิดีโอ 3 มิติ"
+                     class="glass-input w-full px-3.5 py-2 rounded-xl text-xs text-white" />
+            </div>
+          </div>
+
+          <!-- Right: 1-Click Auto targets.mind Compiler + Live Test Buttons -->
+          <div class="lg:col-span-6 p-4 rounded-2xl bg-black/35 border border-white/10 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-white">ตัวแปลงการ์ด QR เป็นไฟล์ WebAR (`targets.mind`) อัตโนมัติ</p>
+                <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                  กดปุ่มเดียวในหน้านี้ได้เลย! ระบบจะแปลงหน้าการ์ด QR ด้านบนเป็นไฟล์ 3D Image Tracking แล้วอัปขึ้น R2 ให้ทันที (ไม่ต้องเข้าเว็บอื่น)
+                </p>
+              </div>
+              <button id="deleteArMindBtn" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 cursor-pointer transition">ลบ</button>
+            </div>
+
+            <div id="arMindStatusBox" class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] text-slate-300 leading-relaxed">
+              💡 โหมดลอยกลางจออัตโนมัติ (หรือกดปุ่มด้านล่างเพื่อแปลงการ์ด QR ให้โฮโลแกรมลอยเกาะบนการ์ดจริง)
+            </div>
+
+            <button id="compileArTargetBtn" type="button"
+                    class="accent-btn w-full py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold text-slate-950 flex items-center justify-center gap-2 cursor-pointer">
+              <span>⚡ แปลงการ์ด QR เป็นไฟล์ WebAR (targets.mind) อัตโนมัติ</span>
+            </button>
+
+            <div id="arCompileProgressWrap" class="hidden space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span id="arCompileProgressLabel" class="text-cyan-200">กำลังโหลดตัวแปลง MindAR...</span>
+                <span id="arCompileProgressPct" class="font-mono text-cyan-300">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                <div id="arCompileProgressBar" class="h-full w-0 rounded-full transition-all duration-150" style="background: linear-gradient(90deg, var(--accent), #818cf8);"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <a id="testWebArLink" href="ar-intro.html" target="_blank" rel="noopener"
+                 class="py-2.5 px-3 rounded-xl text-xs font-semibold text-center bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-100 transition">
+                📱 ทดสอบเปิดหน้า WebAR
+              </a>
+              <a id="testWebArInstantLink" href="ar-intro.html?mode=instant" target="_blank" rel="noopener"
+                 class="py-2.5 px-3 rounded-xl text-xs font-medium text-center bg-white/8 hover:bg-white/15 border border-white/15 text-slate-100 transition">
+                ✨ ทดสอบโหมดลอยกลางจอ
+              </a>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-relaxed">
+              💡 ทิป: ถ้าคุณเปลี่ยนรูปปกหรือเปลี่ยนสไตล์การ์ด QR ด้านบน อย่าลืมกดปุ่ม "⚡ แปลงการ์ด QR" ใหม่อีกครั้งเพื่อให้กล้องจำหน้าการ์ดใหม่ได้แม่นยำครับ
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- SECTION 4: BULK MEDIA MANAGER (R2 100% + TAG PEOPLE + PIN + REORDER) -->
@@ -789,6 +889,7 @@
     const DARKCHAT_SUPABASE_URL = 'https://ealxfgjuiwoewwxxyppu.supabase.co';
     const DARKCHAT_SUPABASE_ANON_KEY = 'sb_publishable_E3FljLn7ipcoNzfXds3T9A_o4pj4d7z';
     const WORKER_API_URL = 'https://holofram-api.bossrachun96.workers.dev';
+    const DEFAULT_AR_VIDEO_URL = 'https://pub-8f692663e1e741c7ba03abc30beada8b.r2.dev/global/ar-intro-default.mp4';
 
     const urlParams = new URLSearchParams(window.location.search);
     const isDemoMode = urlParams.get('demo') === '1';
@@ -818,6 +919,13 @@
       qr_template: 'glass_overlay',
       qr_cover_url: '',
       qr_cover_storage_path: '',
+      ar_enabled: false,
+      ar_video_url: '',
+      ar_video_storage_path: '',
+      ar_mind_url: '',
+      ar_mind_storage_path: '',
+      ar_key_mode: 'green',
+      ar_cta_text: '🌌 เข้าชมแกลเลอรีรูปและวิดีโอ 3 มิติ',
     };
 
     let currentUser = null;
@@ -910,7 +1018,7 @@
           xhr.setRequestHeader('Authorization', `Bearer ${token}`);
           xhr.setRequestHeader(
             'Content-Type',
-            file.type || (file.name.match(/\.(mp3|m4a|wav|ogg)$/i) ? 'audio/mpeg' : file.name.match(/\.(mp4|mov|webm|mkv)$/i) ? 'video/mp4' : 'image/jpeg')
+            file.type || (file.name.match(/\.mind$/i) ? 'application/octet-stream' : file.name.match(/\.(mp3|m4a|wav|ogg)$/i) ? 'audio/mpeg' : file.name.match(/\.(mp4|mov|webm|mkv)$/i) ? 'video/mp4' : 'image/jpeg')
           );
           xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'asset'));
           if (extraHeaders) Object.entries(extraHeaders).forEach(([k, v]) => xhr.setRequestHeader(k, v));
@@ -1016,6 +1124,16 @@
       return base.toString();
     }
 
+    function getQrTargetUrl(username) {
+      const cleanUser = (username || 'boss').trim().toLowerCase();
+      if (studioSettings.ar_enabled) {
+        const base = new URL('ar-intro.html', window.location.href);
+        base.searchParams.set('u', cleanUser);
+        return base.toString();
+      }
+      return getPublicGalleryUrl(cleanUser);
+    }
+
     function getPosterCaptionText(caption, displayName) {
       const baseCap = (caption || 'สแกนดูรูปและวิดีโอทั้งหมด').trim();
       const name = (displayName || '').trim();
@@ -1038,6 +1156,7 @@
       const username = usernameInput.value.trim().toLowerCase() || currentProfile.username || 'user';
       const qrCaption = qrCaptionInput.value.trim() || 'สแกนดูรูปและวิดีโอทั้งหมด';
       const publicUrl = getPublicGalleryUrl(username);
+      const qrTargetUrl = getQrTargetUrl(username);
       const avatarSrc = currentProfile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=900&q=85';
       const tpl = normalizeQrTemplate(studioSettings.qr_template);
 
@@ -1085,10 +1204,26 @@
       headerViewGalleryBtn.href = `gallery.html?u=${encodeURIComponent(username)}`;
       headerUserSubtitle.textContent = `${displayName} • @${username}`;
 
+      const qrTargetBadge = document.getElementById('qrTargetModeBadge');
+      if (qrTargetBadge) {
+        qrTargetBadge.textContent = studioSettings.ar_enabled
+          ? '✨ ลิงก์ใน QR: เปิดหน้า WebAR โฮโลแกรมต้อนรับก่อนเข้าแกลเลอรี'
+          : '🌌 ลิงก์ใน QR: เปิดหน้าแกลเลอรี 3D โดยตรง';
+      }
+
+      const testArLink = document.getElementById('testWebArLink');
+      const testArInstantLink = document.getElementById('testWebArInstantLink');
+      if (testArLink) {
+        testArLink.href = isDemoMode ? 'ar-intro.html?mode=instant' : `ar-intro.html?u=${encodeURIComponent(username)}`;
+      }
+      if (testArInstantLink) {
+        testArInstantLink.href = isDemoMode ? 'ar-intro.html?mode=instant' : `ar-intro.html?u=${encodeURIComponent(username)}&mode=instant`;
+      }
+
       qrPreviewBox.innerHTML = '';
       if (window.QRCode) {
         new QRCode(qrPreviewBox, {
-          text: publicUrl, width: 256, height: 256,
+          text: qrTargetUrl, width: 256, height: 256,
           colorDark: '#0f172a', colorLight: '#ffffff',
           correctLevel: QRCode.CorrectLevel.H,
         });
@@ -1155,6 +1290,40 @@
         : '🌐 สถานะปัจจุบัน: เปิดเป็นสาธารณะ';
       document.getElementById('reactionsEnabledToggle').checked = studioSettings.reactions_enabled !== false;
       document.getElementById('guestbookEnabledToggle').checked = studioSettings.guestbook_enabled !== false;
+
+      // Sync WebAR Studio Controls
+      document.getElementById('arEnabledToggle').checked = Boolean(studioSettings.ar_enabled);
+      document.querySelectorAll('#arKeyModePicker button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.arKey === (studioSettings.ar_key_mode || 'green'));
+      });
+      const arCtaInput = document.getElementById('arCtaTextInput');
+      if (document.activeElement !== arCtaInput) {
+        arCtaInput.value = studioSettings.ar_cta_text || '🌌 เข้าชมแกลเลอรีรูปและวิดีโอ 3 มิติ';
+      }
+      const arVideoEl = document.getElementById('adminArVideoPreview');
+      const targetVideoSrc = studioSettings.ar_video_url || DEFAULT_AR_VIDEO_URL;
+      if (arVideoEl.dataset.currentSrc !== targetVideoSrc) {
+        arVideoEl.dataset.currentSrc = targetVideoSrc;
+        arVideoEl.src = targetVideoSrc;
+      }
+      const arVideoStatus = document.getElementById('arVideoStatus');
+      const delArVideoBtn = document.getElementById('deleteArVideoBtn');
+      if (studioSettings.ar_video_url) {
+        arVideoStatus.textContent = '🎬 ใช้วิดีโอ AR ของคุณเอง (คุณภาพ 100% บน R2 ✓)';
+        delArVideoBtn.classList.remove('hidden');
+      } else {
+        arVideoStatus.textContent = '✨ ใช้วิดีโอต้อนรับส่วนกลาง (พร้อมใช้ทันทีสำหรับทุกคน)';
+        delArVideoBtn.classList.add('hidden');
+      }
+      const arMindBox = document.getElementById('arMindStatusBox');
+      const delArMindBtn = document.getElementById('deleteArMindBtn');
+      if (studioSettings.ar_mind_url) {
+        arMindBox.innerHTML = '<span class="text-emerald-300 font-semibold">✅ พร้อมล็อกโฮโลแกรมเกาะบนการ์ด QR แล้ว!</span> <span class="text-slate-300">(ไฟล์ targets.mind อยู่บน Cloudflare R2 พร้อมใช้งานจริงทันที)</span>';
+        delArMindBtn.classList.remove('hidden');
+      } else {
+        arMindBox.textContent = '💡 โหมดลอยกลางจออัตโนมัติ (หรือกดปุ่มด้านล่างเพื่อแปลงการ์ด QR เป็นไฟล์ targets.mind ให้โฮโลแกรมลอยเกาะบนการ์ดจริง)';
+        delArMindBtn.classList.add('hidden');
+      }
 
       syncPreviewUI();
     }
@@ -1247,6 +1416,17 @@
     document.querySelectorAll('#qrTemplatePicker button').forEach((btn) => btn.addEventListener('click', () => { studioSettings.qr_template = btn.dataset.qrTpl; syncStudioControlsUI(); }));
     document.getElementById('reactionsEnabledToggle').addEventListener('change', (e) => { studioSettings.reactions_enabled = e.target.checked; });
     document.getElementById('guestbookEnabledToggle').addEventListener('change', (e) => { studioSettings.guestbook_enabled = e.target.checked; });
+    document.getElementById('arEnabledToggle').addEventListener('change', (e) => {
+      studioSettings.ar_enabled = e.target.checked;
+      syncPreviewUI();
+    });
+    document.querySelectorAll('#arKeyModePicker button').forEach((btn) => btn.addEventListener('click', () => {
+      studioSettings.ar_key_mode = btn.dataset.arKey;
+      syncStudioControlsUI();
+    }));
+    document.getElementById('arCtaTextInput').addEventListener('input', (e) => {
+      studioSettings.ar_cta_text = e.target.value;
+    });
 
     // Save Studio Settings
     document.getElementById('saveStudioBtn').addEventListener('click', async () => {
@@ -1264,6 +1444,9 @@
               default_view: studioSettings.default_view, slideshow_interval: studioSettings.slideshow_interval,
               qr_template: studioSettings.qr_template,
               reactions_enabled: studioSettings.reactions_enabled, guestbook_enabled: studioSettings.guestbook_enabled,
+              ar_enabled: Boolean(studioSettings.ar_enabled),
+              ar_key_mode: studioSettings.ar_key_mode || 'green',
+              ar_cta_text: (studioSettings.ar_cta_text || '').trim(),
             },
           }),
         });
@@ -1382,6 +1565,163 @@
       finally { saveBtn.disabled = false; saveBtn.innerHTML = '<span>บันทึกการตั้งค่าโปรไฟล์</span>'; }
     });
 
+    // Custom AR Video Upload / Delete
+    document.getElementById('arVideoFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      if (!file.type.startsWith('video/')) { showToast('รองรับเฉพาะไฟล์วิดีโอเท่านั้น (MP4 / WebM / MOV)', 'error'); return; }
+      if (isDemoMode) {
+        studioSettings.ar_video_url = URL.createObjectURL(file);
+        syncStudioControlsUI();
+        showToast('เปลี่ยนวิดีโอ AR ในโหมดพรีวิวแล้ว!');
+        e.target.value = '';
+        return;
+      }
+      const st = document.getElementById('arVideoStatus');
+      st.textContent = 'กำลังอัปโหลดวิดีโอ AR 100% ขึ้น R2...';
+      try {
+        const res = await uploadRawFileToWorker('/api/profile/asset/ar_video', file, null, (r) => {
+          st.textContent = `กำลังอัปโหลดวิดีโอ AR ${Math.round(r * 100)}%`;
+        });
+        currentProfile = res.profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(res.profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('อัปโหลดวิดีโอ WebAR ต้นฉบับ 100% ขึ้น R2 เรียบร้อยแล้ว!');
+      } catch (err) {
+        showToast('อัปโหลดวิดีโอ AR ไม่สำเร็จ: ' + err.message, 'error');
+        syncStudioControlsUI();
+      } finally { e.target.value = ''; }
+    });
+
+    document.getElementById('deleteArVideoBtn').addEventListener('click', async () => {
+      if (isDemoMode) { studioSettings.ar_video_url = ''; syncStudioControlsUI(); showToast('สลับกลับใช้วิดีโอต้อนรับส่วนกลางแล้ว'); return; }
+      try {
+        const { profile } = await workerFetchJson('/api/profile/asset/ar_video', { method: 'DELETE' });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('สลับกลับใช้วิดีโอต้อนรับส่วนกลางแล้ว!');
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+
+    document.getElementById('deleteArMindBtn').addEventListener('click', async () => {
+      if (isDemoMode) { studioSettings.ar_mind_url = ''; syncStudioControlsUI(); showToast('ลบไฟล์ targets.mind ในโหมดพรีวิวแล้ว'); return; }
+      try {
+        const { profile } = await workerFetchJson('/api/profile/asset/ar_mind', { method: 'DELETE' });
+        currentProfile = profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(profile.gallery_settings || {}) };
+        syncStudioControlsUI();
+        showToast('ลบไฟล์ targets.mind แล้ว (ผู้ชมจะดูโฮโลแกรมแบบลอยกลางจอแทน)');
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+
+    // 1-Click In-Browser MindAR targets.mind Auto-Compiler!
+    let cachedMindArCompilerClass = null;
+    document.getElementById('compileArTargetBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('compileArTargetBtn');
+      const progWrap = document.getElementById('arCompileProgressWrap');
+      const progLabel = document.getElementById('arCompileProgressLabel');
+      const progPct = document.getElementById('arCompileProgressPct');
+      const progBar = document.getElementById('arCompileProgressBar');
+      const origHtml = btn.innerHTML;
+
+      const setCompileProg = (pct, label) => {
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        progLabel.textContent = label;
+        progPct.textContent = `${p}%`;
+        progBar.style.width = `${p}%`;
+      };
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span><span>กำลังแปลงการ์ด QR เป็นไฟล์ WebAR...</span>';
+      progWrap.classList.remove('hidden');
+      setCompileProg(5, 'กำลังเตรียมการ์ด QR (ตั้งลิงก์เป็นหน้า WebAR)...');
+
+      try {
+        // Ensure QR card encodes ar-intro.html so compiled target matches printed card 100%
+        if (!studioSettings.ar_enabled) {
+          studioSettings.ar_enabled = true;
+          syncStudioControlsUI();
+        }
+
+        // 1. Render Full-Bleed QR Card Canvas
+        const { canvas } = await renderQrCardCanvas();
+        setCompileProg(15, 'กำลังปรับขนาดการ์ดให้เหมาะกับการจับภาพ 3D...');
+
+        // Downscale 1200x1600 -> 600x800 (same 3:4 aspect ratio, crisp & fast in browser)
+        const smallCanvas = document.createElement('canvas');
+        smallCanvas.width = 600;
+        smallCanvas.height = 800;
+        const sctx = smallCanvas.getContext('2d');
+        sctx.drawImage(canvas, 0, 0, 600, 800);
+
+        const targetImg = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('ไม่สามารถอ่านภาพการ์ด QR ได้'));
+          im.src = smallCanvas.toDataURL('image/jpeg', 0.92);
+        });
+
+        // 2. Lazy-load MindAR Compiler ESM module from jsDelivr
+        if (!cachedMindArCompilerClass) {
+          setCompileProg(22, 'กำลังโหลดตัวแปลง MindAR Compiler...');
+          const mod = await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+          cachedMindArCompilerClass = mod.Compiler || window.MINDAR?.IMAGE?.Compiler;
+          if (!cachedMindArCompilerClass) throw new Error('ไม่พบ MindAR Compiler ในโมดูล');
+        }
+
+        // 3. Compile image target into targets.mind binary
+        setCompileProg(28, 'กำลังวิเคราะห์จุดเด่นบนการ์ด QR เพื่อสร้าง targets.mind...');
+        const compiler = new cachedMindArCompilerClass();
+        await compiler.compileImageTargets([targetImg], (progress) => {
+          setCompileProg(28 + progress * 0.58, `กำลังสร้างจุดล็อก AR 3 มิติ (${Math.round(progress)}%)...`);
+        });
+        const exportedBuffer = await compiler.exportData();
+        const mindBlob = new Blob([exportedBuffer], { type: 'application/octet-stream' });
+        const mindFile = new File([mindBlob], 'targets.mind', { type: 'application/octet-stream' });
+        const kb = Math.max(1, Math.round(mindFile.size / 1024));
+
+        if (isDemoMode) {
+          setCompileProg(100, `แปลงไฟล์ targets.mind สำเร็จ! (${kb} KB)`);
+          studioSettings.ar_mind_url = URL.createObjectURL(mindBlob);
+          syncStudioControlsUI();
+          showToast(`⚡ แปลง targets.mind สำเร็จในเบราว์เซอร์ (${kb} KB)! พร้อมใช้งานจริงเมื่อล็อกอิน`);
+          return;
+        }
+
+        // 4. Upload targets.mind to Cloudflare R2 + enable ar_enabled in profile
+        setCompileProg(88, `กำลังอัปโหลด targets.mind (${kb} KB) ขึ้น Cloudflare R2...`);
+        const res = await uploadRawFileToWorker('/api/profile/asset/ar_mind', mindFile, null, (r) => {
+          setCompileProg(88 + r * 10, `กำลังอัปโหลด targets.mind ขึ้น R2 (${Math.round(r * 100)}%)...`);
+        });
+
+        // Persist ar_enabled = true as well
+        const { profile: updatedProfile } = await workerFetchJson('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gallery_settings: {
+              ar_enabled: true,
+              ar_key_mode: studioSettings.ar_key_mode || 'green',
+              ar_cta_text: (studioSettings.ar_cta_text || '').trim(),
+            },
+          }),
+        });
+
+        currentProfile = updatedProfile || res.profile;
+        studioSettings = { ...DEFAULT_SETTINGS, ...(currentProfile.gallery_settings || {}) };
+        setCompileProg(100, `อัปโหลด targets.mind (${kb} KB) ขึ้น R2 สำเร็จ!`);
+        syncStudioControlsUI();
+        showToast(`⚡ แปลงและบันทึก targets.mind (${kb} KB) สำเร็จ! การ์ด QR พร้อมสแกน WebAR แล้ว`);
+      } catch (err) {
+        console.error(err);
+        showToast('แปลงไฟล์ targets.mind ไม่สำเร็จ: ' + (err.message || err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        setTimeout(() => progWrap.classList.add('hidden'), 2600);
+      }
+    });
+
     // =========================================================================
     // FULL-BLEED 1200x1600 QR POSTER RENDERER + SAVE TO PHOTOS (WEB SHARE + PREVIEW)
     // =========================================================================
@@ -1438,6 +1778,153 @@
       });
     }
 
+    async function renderQrCardCanvas() {
+      await document.fonts.ready;
+      const W = 1200, H = 1600;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      const displayName = displayNameInput.value.trim() || currentProfile.display_name || 'My Gallery';
+      const username = usernameInput.value.trim().toLowerCase() || currentProfile.username || 'user';
+      const accent = accentColorInput.value || '#22d3ee';
+      const captionFull = getPosterCaptionText(qrCaptionInput.value, displayName);
+      const qrTargetUrl = getQrTargetUrl(username);
+      const tpl = normalizeQrTemplate(studioSettings.qr_template);
+
+      // 1. FULL-BLEED 100% COVER PHOTO
+      ctx.fillStyle = '#05070e';
+      ctx.fillRect(0, 0, W, H);
+      try {
+        const coverImg = await loadImageCORS(getPosterCoverSrc());
+        drawImageCover(ctx, coverImg, 0, 0, W, H);
+      } catch {
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, accent);
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      }
+
+      // 2. CINEMATIC SCRIM GRADIENT (Leaves face/top crystal clear, darkens bottom gracefully)
+      const scrim = ctx.createLinearGradient(0, 0, 0, H);
+      scrim.addColorStop(0, tpl === 'magazine' ? 'rgba(2,6,23,0.55)' : 'rgba(2,6,23,0.18)');
+      scrim.addColorStop(0.28, 'rgba(2,6,23,0.0)');
+      scrim.addColorStop(0.58, 'rgba(2,6,23,0.12)');
+      scrim.addColorStop(1, 'rgba(2,6,23,0.88)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, W, H);
+
+      // Cyber Neon Outer Glowing Border
+      if (tpl === 'cyber_full') {
+        ctx.save();
+        roundRectPath(ctx, 26, 26, W - 52, H - 52, 48);
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = accent;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 38;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. GENERATE HIGH-RES QR CANVAS
+      const qrHolder = document.createElement('div');
+      qrHolder.style.position = 'fixed'; qrHolder.style.left = '-9999px';
+      document.body.appendChild(qrHolder);
+      new QRCode(qrHolder, {
+        text: qrTargetUrl, width: 420, height: 420,
+        colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H,
+      });
+      await new Promise((r) => setTimeout(r, 80));
+      const qrCanvas = qrHolder.querySelector('canvas');
+
+      // 4. OVERLAY QR & TYPOGRAPHY PER TEMPLATE
+      if (tpl === 'floating_corner') {
+        const qrSize = 270, boxPad = 22, boxSize = qrSize + boxPad * 2;
+        const qx = W - boxSize - 64, qy = H - boxSize - 64;
+        ctx.save();
+        roundRectPath(ctx, qx, qy, boxSize, boxSize, 36);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+        ctx.fill();
+        ctx.restore();
+        if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + boxPad, qy + boxPad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
+
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 72px Prompt, sans-serif';
+        ctx.fillText(displayName, 68, H - 220);
+        ctx.fillStyle = accent; ctx.font = '600 34px "Plus Jakarta Sans", Prompt, sans-serif';
+        ctx.fillText(`@${username}`, 68, H - 165);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '500 32px Prompt, sans-serif';
+        const lines = wrapCanvasText(ctx, captionFull, qx - 108);
+        let ly = H - 110;
+        lines.forEach((l) => { ctx.fillText(l, 68, ly); ly += 42; });
+      } else if (tpl === 'magazine') {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 24px "Plus Jakarta Sans", Prompt, sans-serif';
+        ctx.fillText('HOLOFRAM  •  MEMORY GALLERY', W / 2, 64);
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 92px Prompt, sans-serif';
+        ctx.fillText(displayName, W / 2, 108);
+        ctx.fillStyle = accent; ctx.font = '600 36px "Plus Jakarta Sans", Prompt, sans-serif';
+        ctx.fillText(`@${username}`, W / 2, 224);
+
+        const dockW = 640, dockH = 440, dockX = (W - dockW) / 2, dockY = H - dockH - 64;
+        ctx.save();
+        roundRectPath(ctx, dockX, dockY, dockW, dockH, 44);
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.68)';
+        ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.stroke();
+        ctx.restore();
+
+        const qrSize = 250, pad = 20, bs = qrSize + pad * 2;
+        const qx = (W - bs) / 2, qy = dockY + 34;
+        ctx.save();
+        roundRectPath(ctx, qx, qy, bs, bs, 28);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.restore();
+        if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + pad, qy + pad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
+
+        ctx.fillStyle = '#ffffff'; ctx.font = '600 32px Prompt, sans-serif';
+        const lines = wrapCanvasText(ctx, captionFull, dockW - 60);
+        let ly = qy + bs + 22;
+        lines.forEach((l) => { ctx.fillText(l, W / 2, ly); ly += 42; });
+      } else {
+        const dockX = 64, dockW = W - 128, dockH = 340, dockY = H - dockH - 64;
+        ctx.save();
+        roundRectPath(ctx, dockX, dockY, dockW, dockH, 48);
+        ctx.fillStyle = tpl === 'cyber_full' ? 'rgba(5, 10, 24, 0.78)' : 'rgba(8, 13, 28, 0.66)';
+        ctx.fill();
+        ctx.lineWidth = tpl === 'cyber_full' ? 5 : 3;
+        ctx.strokeStyle = tpl === 'cyber_full' ? accent : 'rgba(255,255,255,0.26)';
+        if (tpl === 'cyber_full') { ctx.shadowColor = accent; ctx.shadowBlur = 24; }
+        ctx.stroke();
+        ctx.restore();
+
+        const qrSize = 236, pad = 20, bs = qrSize + pad * 2;
+        const qx = dockX + 34, qy = dockY + (dockH - bs) / 2;
+        ctx.save();
+        roundRectPath(ctx, qx, qy, bs, bs, 30);
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.restore();
+        if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + pad, qy + pad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
+
+        const tx = qx + bs + 38, maxTw = dockX + dockW - tx - 32;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.beginPath(); ctx.arc(tx + 12, dockY + 88, 11, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 56px Prompt, sans-serif';
+        ctx.fillText(displayName, tx + 36, dockY + 106, maxTw - 36);
+        ctx.fillStyle = accent; ctx.font = '600 30px "Plus Jakarta Sans", Prompt, sans-serif';
+        ctx.fillText(`@${username}`, tx, dockY + 154, maxTw);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = '500 30px Prompt, sans-serif';
+        const lines = wrapCanvasText(ctx, captionFull, maxTw);
+        let ly = dockY + 210;
+        lines.forEach((l) => { ctx.fillText(l, tx, ly); ly += 42; });
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 20px "Plus Jakarta Sans", Prompt, sans-serif';
+        ctx.fillText(studioSettings.ar_enabled ? 'HOLOFRAM  •  WEBAR + 3D GALLERY' : 'HOLOFRAM  •  3D MEMORY GALLERY', tx, dockY + dockH - 28);
+      }
+
+      qrHolder.remove();
+      return { canvas, username, tpl };
+    }
+
     document.getElementById('downloadQrBtn').addEventListener('click', async () => {
       const btn = document.getElementById('downloadQrBtn');
       const originalHtml = btn.innerHTML;
@@ -1445,152 +1932,7 @@
       btn.innerHTML = '<span class="spinner"></span><span>กำลังสร้างรูปการ์ดเต็มใบ (1200×1600)...</span>';
 
       try {
-        await document.fonts.ready;
-        const W = 1200, H = 1600;
-        const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
-        const ctx = canvas.getContext('2d');
-
-        const displayName = displayNameInput.value.trim() || currentProfile.display_name || 'My Gallery';
-        const username = usernameInput.value.trim().toLowerCase() || currentProfile.username || 'user';
-        const accent = accentColorInput.value || '#22d3ee';
-        const captionFull = getPosterCaptionText(qrCaptionInput.value, displayName);
-        const publicUrl = getPublicGalleryUrl(username);
-        const tpl = normalizeQrTemplate(studioSettings.qr_template);
-
-        // 1. FULL-BLEED 100% COVER PHOTO
-        ctx.fillStyle = '#05070e';
-        ctx.fillRect(0, 0, W, H);
-        try {
-          const coverImg = await loadImageCORS(getPosterCoverSrc());
-          drawImageCover(ctx, coverImg, 0, 0, W, H);
-        } catch {
-          const grad = ctx.createLinearGradient(0, 0, W, H);
-          grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, accent);
-          ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-        }
-
-        // 2. CINEMATIC SCRIM GRADIENT (Leaves face/top crystal clear, darkens bottom gracefully)
-        const scrim = ctx.createLinearGradient(0, 0, 0, H);
-        scrim.addColorStop(0, tpl === 'magazine' ? 'rgba(2,6,23,0.55)' : 'rgba(2,6,23,0.18)');
-        scrim.addColorStop(0.28, 'rgba(2,6,23,0.0)');
-        scrim.addColorStop(0.58, 'rgba(2,6,23,0.12)');
-        scrim.addColorStop(1, 'rgba(2,6,23,0.88)');
-        ctx.fillStyle = scrim;
-        ctx.fillRect(0, 0, W, H);
-
-        // Cyber Neon Outer Glowing Border
-        if (tpl === 'cyber_full') {
-          ctx.save();
-          roundRectPath(ctx, 26, 26, W - 52, H - 52, 48);
-          ctx.lineWidth = 10;
-          ctx.strokeStyle = accent;
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = 38;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // 3. GENERATE HIGH-RES QR CANVAS
-        const qrHolder = document.createElement('div');
-        qrHolder.style.position = 'fixed'; qrHolder.style.left = '-9999px';
-        document.body.appendChild(qrHolder);
-        new QRCode(qrHolder, {
-          text: publicUrl, width: 420, height: 420,
-          colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H,
-        });
-        await new Promise((r) => setTimeout(r, 80));
-        const qrCanvas = qrHolder.querySelector('canvas');
-
-        // 4. OVERLAY QR & TYPOGRAPHY PER TEMPLATE
-        if (tpl === 'floating_corner') {
-          // Bottom-Right Floating QR Card + Bottom-Left Name/Caption
-          const qrSize = 270, boxPad = 22, boxSize = qrSize + boxPad * 2;
-          const qx = W - boxSize - 64, qy = H - boxSize - 64;
-          ctx.save();
-          roundRectPath(ctx, qx, qy, boxSize, boxSize, 36);
-          ctx.fillStyle = '#ffffff';
-          ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
-          ctx.fill();
-          ctx.restore();
-          if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + boxPad, qy + boxPad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
-
-          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-          ctx.fillStyle = '#ffffff'; ctx.font = '700 72px Prompt, sans-serif';
-          ctx.fillText(displayName, 68, H - 220);
-          ctx.fillStyle = accent; ctx.font = '600 34px "Plus Jakarta Sans", Prompt, sans-serif';
-          ctx.fillText(`@${username}`, 68, H - 165);
-          ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '500 32px Prompt, sans-serif';
-          const lines = wrapCanvasText(ctx, captionFull, qx - 108);
-          let ly = H - 110;
-          lines.forEach((l) => { ctx.fillText(l, 68, ly); ly += 42; });
-        } else if (tpl === 'magazine') {
-          // Editorial Bold Title Top + Centered Frosted QR Card Bottom
-          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-          ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 24px "Plus Jakarta Sans", Prompt, sans-serif';
-          ctx.fillText('HOLOFRAM  •  MEMORY GALLERY', W / 2, 64);
-          ctx.fillStyle = '#ffffff'; ctx.font = '800 92px Prompt, sans-serif';
-          ctx.fillText(displayName, W / 2, 108);
-          ctx.fillStyle = accent; ctx.font = '600 36px "Plus Jakarta Sans", Prompt, sans-serif';
-          ctx.fillText(`@${username}`, W / 2, 224);
-
-          const dockW = 640, dockH = 440, dockX = (W - dockW) / 2, dockY = H - dockH - 64;
-          ctx.save();
-          roundRectPath(ctx, dockX, dockY, dockW, dockH, 44);
-          ctx.fillStyle = 'rgba(8, 12, 24, 0.68)';
-          ctx.fill();
-          ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.stroke();
-          ctx.restore();
-
-          const qrSize = 250, pad = 20, bs = qrSize + pad * 2;
-          const qx = (W - bs) / 2, qy = dockY + 34;
-          ctx.save();
-          roundRectPath(ctx, qx, qy, bs, bs, 28);
-          ctx.fillStyle = '#ffffff'; ctx.fill();
-          ctx.restore();
-          if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + pad, qy + pad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
-
-          ctx.fillStyle = '#ffffff'; ctx.font = '600 32px Prompt, sans-serif';
-          const lines = wrapCanvasText(ctx, captionFull, dockW - 60);
-          let ly = qy + bs + 22;
-          lines.forEach((l) => { ctx.fillText(l, W / 2, ly); ly += 42; });
-        } else {
-          // glass_overlay OR cyber_full — Sleek Horizontal Glass Dock Overlaid Bottom
-          const dockX = 64, dockW = W - 128, dockH = 340, dockY = H - dockH - 64;
-          ctx.save();
-          roundRectPath(ctx, dockX, dockY, dockW, dockH, 48);
-          ctx.fillStyle = tpl === 'cyber_full' ? 'rgba(5, 10, 24, 0.78)' : 'rgba(8, 13, 28, 0.66)';
-          ctx.fill();
-          ctx.lineWidth = tpl === 'cyber_full' ? 5 : 3;
-          ctx.strokeStyle = tpl === 'cyber_full' ? accent : 'rgba(255,255,255,0.26)';
-          if (tpl === 'cyber_full') { ctx.shadowColor = accent; ctx.shadowBlur = 24; }
-          ctx.stroke();
-          ctx.restore();
-
-          const qrSize = 236, pad = 20, bs = qrSize + pad * 2;
-          const qx = dockX + 34, qy = dockY + (dockH - bs) / 2;
-          ctx.save();
-          roundRectPath(ctx, qx, qy, bs, bs, 30);
-          ctx.fillStyle = '#ffffff'; ctx.fill();
-          ctx.restore();
-          if (qrCanvas) { ctx.imageSmoothingEnabled = false; ctx.drawImage(qrCanvas, qx + pad, qy + pad, qrSize, qrSize); ctx.imageSmoothingEnabled = true; }
-
-          const tx = qx + bs + 38, maxTw = dockX + dockW - tx - 32;
-          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-          ctx.beginPath(); ctx.arc(tx + 12, dockY + 88, 11, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill();
-          ctx.fillStyle = '#ffffff'; ctx.font = '700 56px Prompt, sans-serif';
-          ctx.fillText(displayName, tx + 36, dockY + 106, maxTw - 36);
-          ctx.fillStyle = accent; ctx.font = '600 30px "Plus Jakarta Sans", Prompt, sans-serif';
-          ctx.fillText(`@${username}`, tx, dockY + 154, maxTw);
-          ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = '500 30px Prompt, sans-serif';
-          const lines = wrapCanvasText(ctx, captionFull, maxTw);
-          let ly = dockY + 210;
-          lines.forEach((l) => { ctx.fillText(l, tx, ly); ly += 42; });
-          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 20px "Plus Jakarta Sans", Prompt, sans-serif';
-          ctx.fillText('HOLOFRAM  •  3D MEMORY GALLERY', tx, dockY + dockH - 28);
-        }
-
-        qrHolder.remove();
+        const { canvas, username, tpl } = await renderQrCardCanvas();
 
         // Convert to real PNG Blob + Show Save-to-Photos Modal
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 1.0));

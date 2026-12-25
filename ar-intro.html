@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HoloFram WebAR — ยินดีต้อนรับสู่แกลเลอรี 3 มิติ</title>
+  <meta name="description" content="ส่องกล้อง WebAR เพื่อพบโฮโลแกรมต้อนรับ 3 มิติก่อนเข้าสู่แกลเลอรี HoloFram" />
+  <meta name="theme-color" content="#05070e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Supabase JS v2 (Public Read Profile) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- A-Frame 1.5.0 + MindAR Image Tracking (100% Free Client WebAR) -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    :root {
+      --accent: #22d3ee;
+      --accent-rgb: 34, 211, 238;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #03050c; color: #f8fafc;
+      font-family: 'Prompt', 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .glass-hud {
+      background: linear-gradient(155deg, rgba(10, 16, 32, 0.72), rgba(5, 8, 18, 0.85));
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 45px -12px rgba(0, 0, 0, 0.85), 0 0 24px -8px rgba(var(--accent-rgb), 0.35);
+    }
+
+    .neon-cta {
+      background: linear-gradient(135deg, var(--accent) 0%, #3b82f6 55%, #818cf8 100%);
+      box-shadow: 0 14px 36px -8px rgba(var(--accent-rgb), 0.72), 0 0 22px -4px rgba(var(--accent-rgb), 0.5);
+      transition: transform 0.18s ease, filter 0.2s ease;
+    }
+    .neon-cta:active { transform: scale(0.97); }
+
+    /* Scanning Reticle Overlay */
+    .scan-box {
+      width: min(68vw, 270px);
+      aspect-ratio: 3 / 4;
+      position: relative;
+      border-radius: 26px;
+      border: 1.5px dashed rgba(var(--accent-rgb), 0.55);
+      box-shadow: inset 0 0 40px rgba(var(--accent-rgb), 0.14);
+    }
+    .scan-corner {
+      position: absolute; width: 26px; height: 26px;
+      border-color: var(--accent); border-style: solid; border-width: 0;
+    }
+    .scan-tl { top: -2px; left: -2px; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 18px; }
+    .scan-tr { top: -2px; right: -2px; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 18px; }
+    .scan-bl { bottom: -2px; left: -2px; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 18px; }
+    .scan-br { bottom: -2px; right: -2px; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 18px; }
+
+    @keyframes scanLaser {
+      0%, 100% { top: 8%; opacity: 0.9; }
+      50% { top: 88%; opacity: 0.45; }
+    }
+    .scan-laser {
+      position: absolute; left: 8%; right: 8%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 14px var(--accent);
+      animation: scanLaser 2.4s ease-in-out infinite;
+    }
+
+    /* Instant Floating Camera Fallback Stage */
+    #instantStage {
+      position: fixed; inset: 0; z-index: 12; display: none;
+      background: radial-gradient(circle at 50% 45%, rgba(var(--accent-rgb), 0.16), #03050c 75%);
+    }
+    #instantStage.active { display: block; }
+    #liveCameraFeed {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    }
+    #instantHoloCanvas {
+      position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%);
+      width: min(88vw, 390px); max-height: 66dvh; aspect-ratio: 9 / 16;
+      pointer-events: none; z-index: 4;
+      filter: drop-shadow(0 0 22px rgba(var(--accent-rgb), 0.42));
+    }
+
+    /* Spinning Cyber Base Ring under Floating Hologram */
+    @keyframes ringPulse {
+      0%, 100% { transform: translateX(-50%) rotateX(74deg) scale(1); opacity: 0.85; }
+      50% { transform: translateX(-50%) rotateX(74deg) scale(1.06); opacity: 0.5; }
+    }
+    #holoBaseRing {
+      position: absolute; left: 50%; bottom: 104px; width: min(64vw, 250px); height: min(64vw, 250px);
+      border-radius: 9999px; pointer-events: none; z-index: 3;
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 36px rgba(var(--accent-rgb), 0.8), inset 0 0 28px rgba(var(--accent-rgb), 0.55);
+      animation: ringPulse 2.6s ease-in-out infinite;
+    }
+
+    /* Hide A-Frame default VR icon */
+    .a-enter-vr, .a-enter-ar { display: none !important; }
+    #arSceneHost { position: fixed; inset: 0; z-index: 5; }
+  </style>
+</head>
+<body>
+  <!-- Hidden Source Video (Single shared <video> decoded cleanly with CORS) -->
+  <video id="holoSourceVideo"
+         crossorigin="anonymous"
+         playsinline
+         webkit-playsinline
+         preload="auto"
+         loop
+         muted
+         class="hidden"></video>
+
+  <!-- 1. MindAR 3D Card Tracking Host (dynamically mounted when targets.mind exists) -->
+  <div id="arSceneHost"></div>
+
+  <!-- 2. Instant Floating Camera AR Stage (Works even WITHOUT physical card or targets.mind!) -->
+  <div id="instantStage">
+    <video id="liveCameraFeed" autoplay playsinline webkit-playsinline muted></video>
+    <div id="holoBaseRing"></div>
+    <canvas id="instantHoloCanvas" width="432" height="768"></canvas>
+  </div>
+
+  <!-- 3. Scanning Hint Reticle (shown while MindAR is looking for the QR Card) -->
+  <div id="scanOverlay" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center pointer-events-none px-4">
+    <div class="scan-box">
+      <div class="scan-corner scan-tl"></div>
+      <div class="scan-corner scan-tr"></div>
+      <div class="scan-corner scan-bl"></div>
+      <div class="scan-corner scan-br"></div>
+      <div class="scan-laser"></div>
+    </div>
+    <div class="glass-hud mt-5 px-4 py-2 rounded-full text-xs text-cyan-100 text-center max-w-xs">
+      ส่องกล้องไปที่การ์ด QR เพื่อปลุกโฮโลแกรม 3 มิติ ✨
+    </div>
+  </div>
+
+  <!-- 4. TOP BAR HUD -->
+  <header class="fixed top-0 inset-x-0 z-30 px-3 pt-3 pointer-events-none"
+          style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <div class="glass-hud rounded-full pl-1.5 pr-3.5 py-1.5 flex items-center gap-2.5 min-w-0">
+        <img id="ownerAvatar" src="icons/icon-192.png" alt="" class="w-8 h-8 rounded-full object-cover border border-cyan-400/60 shrink-0" />
+        <div class="min-w-0">
+          <p id="ownerTitle" class="text-xs font-bold text-white truncate leading-tight">HoloFram WebAR</p>
+          <p id="arModeSubtitle" class="text-[10px] text-cyan-300 truncate">โฮโลแกรมต้อนรับ 3 มิติ</p>
+        </div>
+      </div>
+
+      <div id="activeControls" class="hidden flex items-center gap-1.5 shrink-0">
+        <button id="muteToggleBtn" type="button" class="glass-hud w-9 h-9 rounded-full flex items-center justify-center text-sm cursor-pointer" title="เปิด/ปิดเสียง">🔊</button>
+        <button id="replayBtn" type="button" class="glass-hud w-9 h-9 rounded-full flex items-center justify-center text-sm cursor-pointer" title="เล่นใหม่ตั้งแต่ต้น">🔄</button>
+        <button id="keyModeBtn" type="button" class="glass-hud px-2.5 h-9 rounded-full text-[11px] font-semibold text-cyan-200 cursor-pointer" title="สลับโหมดตัดพื้นหลัง">🟢 เขียว</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 5. LAUNCH OVERLAY (1-Tap Unlocks Camera + Unmuted Audio on iOS Safari & Android!) -->
+  <div id="launchOverlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center p-6 text-center bg-[#03050c]/92 backdrop-blur-2xl">
+    <div class="glass-hud w-full max-w-sm rounded-[30px] p-6 space-y-5">
+      <div class="relative mx-auto w-20 h-20">
+        <img id="launchAvatar" src="icons/icon-192.png" alt="HoloFram" class="w-20 h-20 rounded-full object-cover border-2 border-cyan-400 shadow-[0_0_32px_rgba(34,211,238,0.55)]" />
+        <span class="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-400 text-slate-950 shadow">AR</span>
+      </div>
+
+      <div>
+        <p class="text-[11px] uppercase tracking-[0.22em] text-cyan-300 font-semibold">HoloFram • WebAR Welcome</p>
+        <h1 id="launchHeading" class="text-xl font-extrabold text-white mt-1">ยินดีต้อนรับสู่ HoloFram</h1>
+        <p id="launchDesc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+          แตะปุ่มด้านล่างเพื่อเปิดกล้องและเสียงโฮโลแกรมต้อนรับ 3 มิติ (ไม่ต้องติดตั้งแอป)
+        </p>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="startArBtn" type="button"
+                class="neon-cta w-full py-3.5 px-5 rounded-2xl text-sm font-bold text-slate-950 flex items-center justify-center gap-2 cursor-pointer">
+          <span>✨ เปิดกล้อง WebAR & เปิดเสียง</span>
+        </button>
+
+        <button id="startInstantBtn" type="button"
+                class="hidden w-full py-2.5 px-4 rounded-2xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/15 text-cyan-100 cursor-pointer transition">
+          <span>📱 ไม่มีกรอบรูปตรงหน้า? ดูโฮโลแกรมลอยกลางจอเลย</span>
+        </button>
+
+        <a id="skipToGalleryLink" href="gallery.html"
+           class="block w-full py-2 text-xs font-medium text-slate-400 hover:text-cyan-200 transition">
+          ข้ามไปดูแกลเลอรี 3 มิติทันที →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. BOTTOM NEON CYAN CTA DOCK (Always visible during AR so visitor can enter Gallery anytime!) -->
+  <div id="bottomCtaDock" class="hidden fixed bottom-4 inset-x-0 z-30 px-4 pointer-events-none"
+       style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
+    <div class="max-w-md mx-auto space-y-2 pointer-events-auto">
+      <div class="flex justify-center">
+        <button id="switchFloatModeBtn" type="button"
+                class="hidden glass-hud px-3.5 py-1.5 rounded-full text-[11px] font-medium text-cyan-200 hover:text-white cursor-pointer transition">
+          ✨ ไม่ได้ถือการ์ดอยู่? กดดูโฮโลแกรมลอยกลางจอเลย
+        </button>
+      </div>
+      <a id="enterGalleryBtn" href="gallery.html"
+         class="neon-cta w-full py-3.5 px-5 rounded-2xl text-sm font-bold text-slate-950 flex items-center justify-center gap-2 text-center">
+        <span id="enterGalleryBtnText">🌌 เข้าชมแกลเลอรีรูปและวิดีโอ 3 มิติ</span>
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIG & DEFAULT R2 ASSETS (Works for EVERY HoloFram user out of the box!)
+    // =========================================================================
+    const HOLOFRAM_SUPABASE_URL = 'https://jberkejmqimcqwhspyqk.supabase.co';
+    const HOLOFRAM_SUPABASE_ANON_KEY = 'sb_publishable_zb_9fRNqUHeMgjSoa-8aUQ_Ouz4HPEi';
+    const DEFAULT_AR_VIDEO_URL = 'https://pub-8f692663e1e741c7ba03abc30beada8b.r2.dev/global/ar-intro-default.mp4';
+
+    const supabaseClient = window.supabase.createClient(HOLOFRAM_SUPABASE_URL, HOLOFRAM_SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const usernameParam = (params.get('u') || '').trim().toLowerCase();
+    const forceInstant = params.get('mode') === 'instant';
+
+    let profileData = {
+      username: usernameParam || 'boss',
+      display_name: usernameParam ? usernameParam : 'HoloFram',
+      avatar_url: 'icons/icon-192.png',
+      accent_color: '#22d3ee',
+      gallery_settings: {},
+    };
+    let arVideoUrl = DEFAULT_AR_VIDEO_URL;
+    let arMindUrl = '';
+    let keyMode = 'green'; // 'green' | 'blue' | 'hologram'
+    let activeMode = 'idle'; // 'mindar' | 'instant'
+    let cameraStream = null;
+    let instantRafId = null;
+    let webglProgramRef = null;
+    let aframeShaderUniforms = null;
+
+    const holoVideo = document.getElementById('holoSourceVideo');
+    const galleryTargetUrl = usernameParam
+      ? `gallery.html?u=${encodeURIComponent(usernameParam)}`
+      : 'gallery.html';
+
+    document.getElementById('skipToGalleryLink').href = galleryTargetUrl;
+    document.getElementById('enterGalleryBtn').href = galleryTargetUrl;
+
+    function hexToRgb(hex) {
+      const clean = (hex || '#22d3ee').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      return Number.isNaN(num) ? '34, 211, 238' : `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+    }
+
+    // =========================================================================
+    // CUSTOM GLSL CHROMA-KEY + DESPILL + HOLOGRAM SHADER (A-Frame 3D Plane!)
+    // Preserves black/dark clothes & skin 100% while making green or dark-blue BG transparent!
+    // =========================================================================
+    const CHROMA_FRAGMENT_GLSL = `
+      precision mediump float;
+      uniform sampler2D uMap;
+      uniform int uMode; // 0 = Green Screen, 1 = Dark Blue BG, 2 = Hologram Additive
+      uniform float uTime;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        vec3 col = tex.rgb;
+        float alpha = 1.0;
+
+        if (uMode == 0) {
+          // Green Screen Chroma Key + Spill Suppression (preserves black shoes, navy pants, hair!)
+          float rbMax = max(col.r, col.b);
+          float gDiff = col.g - rbMax;
+          alpha = 1.0 - smoothstep(0.08, 0.24, gDiff);
+          // Despill green fringe around messy hair & blazer edges
+          if (col.g > rbMax) {
+            col.g = mix(col.g, rbMax, 0.72);
+          }
+          // Subtle cyan hologram edge shimmer on semi-transparent boundary
+          float edge = alpha * (1.0 - alpha) * 4.0;
+          col += vec3(0.13, 0.83, 0.93) * edge * 0.35;
+        } else if (uMode == 1) {
+          // Dark-Blue Background Removal (keeps black techwear & cyan highlights intact)
+          float rgMax = max(col.r, col.g);
+          float bDiff = col.b - rgMax;
+          float lum = dot(col, vec3(0.299, 0.587, 0.114));
+          float blueMask = smoothstep(0.04, 0.18, bDiff) * (1.0 - smoothstep(0.28, 0.55, lum));
+          alpha = 1.0 - blueMask;
+          if (col.b > rgMax + 0.04 && lum < 0.35) {
+            col.b = mix(col.b, rgMax, 0.55);
+          }
+        } else {
+          // Sci-Fi Hologram Luma Key + Scanlines
+          float lum = dot(col, vec3(0.299, 0.587, 0.114));
+          alpha = smoothstep(0.06, 0.28, lum) * 0.92;
+          float scan = 0.9 + 0.1 * sin(vUv.y * 220.0 - uTime * 7.0);
+          col = mix(col, col * vec3(0.65, 0.95, 1.15), 0.35) * scan;
+        }
+
+        // Soft bottom edge fade so character blends gracefully onto hologram ring
+        alpha *= smoothstep(0.0, 0.04, vUv.y);
+        if (alpha < 0.03) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `;
+
+    if (window.AFRAME) {
+      AFRAME.registerComponent('ar-chromakey-video', {
+        schema: {
+          src: { type: 'selector' },
+          mode: { type: 'int', default: 0 },
+        },
+        init: function () {
+          const videoEl = this.data.src;
+          const texture = new THREE.VideoTexture(videoEl);
+          texture.minFilter = THREE.LinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          texture.colorSpace = THREE.SRGBColorSpace;
+
+          this.uniforms = {
+            uMap: { value: texture },
+            uMode: { value: this.data.mode },
+            uTime: { value: 0 },
+          };
+          aframeShaderUniforms = this.uniforms;
+
+          const material = new THREE.ShaderMaterial({
+            uniforms: this.uniforms,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            vertexShader: `
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: CHROMA_FRAGMENT_GLSL,
+          });
+
+          const applyMat = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (mesh) mesh.material = material;
+          };
+          if (this.el.getObject3D('mesh')) applyMat();
+          else this.el.addEventListener('object3dset', applyMat);
+        },
+        tick: function (time) {
+          if (this.uniforms) this.uniforms.uTime.value = time * 0.001;
+        },
+      });
+    }
+
+    function modeToInt(m) { return m === 'blue' ? 1 : m === 'hologram' ? 2 : 0; }
+    function updateKeyModeUI() {
+      const btn = document.getElementById('keyModeBtn');
+      btn.textContent = keyMode === 'blue' ? '🔵 น้ำเงิน' : keyMode === 'hologram' ? '💠 โฮโลแกรม' : '🟢 เขียว';
+      if (aframeShaderUniforms) aframeShaderUniforms.uMode.value = modeToInt(keyMode);
+    }
+
+    document.getElementById('keyModeBtn').addEventListener('click', () => {
+      const order = ['green', 'blue', 'hologram'];
+      keyMode = order[(order.indexOf(keyMode) + 1) % order.length];
+      updateKeyModeUI();
+    });
+
+    document.getElementById('muteToggleBtn').addEventListener('click', () => {
+      holoVideo.muted = !holoVideo.muted;
+      document.getElementById('muteToggleBtn').textContent = holoVideo.muted ? '🔇' : '🔊';
+      if (!holoVideo.muted) holoVideo.play().catch(() => {});
+    });
+
+    document.getElementById('replayBtn').addEventListener('click', () => {
+      holoVideo.currentTime = 0;
+      holoVideo.play().catch(() => {});
+    });
+
+    // =========================================================================
+    // MODE A: REAL MINDAR 3D CARD IMAGE TRACKING (Locks hologram onto QR card!)
+    // =========================================================================
+    function startMindARMode() {
+      activeMode = 'mindar';
+      stopInstantCameraMode();
+
+      document.getElementById('launchOverlay').classList.add('hidden');
+      document.getElementById('activeControls').classList.remove('hidden');
+      document.getElementById('bottomCtaDock').classList.remove('hidden');
+      document.getElementById('scanOverlay').classList.remove('hidden');
+      document.getElementById('switchFloatModeBtn').classList.remove('hidden');
+      document.getElementById('arModeSubtitle').textContent = 'โหมดส่องการ์ด QR (3D Tracking)';
+
+      const host = document.getElementById('arSceneHost');
+      const accent = profileData.accent_color || '#22d3ee';
+      host.innerHTML = `
+        <a-scene
+          id="mindarScene"
+          mindar-image="imageTargetSrc: ${arMindUrl}; autoStart: true; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001;"
+          color-space="sRGB"
+          renderer="colorManagement: true, physicallyCorrectLights: true, alpha: true, antialias: true"
+          vr-mode-ui="enabled: false"
+          device-orientation-permission-ui="enabled: false">
+          <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+          <a-entity id="arCardAnchor" mindar-image-target="targetIndex: 0">
+            <!-- Hologram Base Glowing Ring on the QR Card -->
+            <a-ring position="0 -0.45 0.04" rotation="0 0 0" radius-inner="0.34" radius-outer="0.41"
+                    material="color: ${accent}; opacity: 0.78; transparent: true; side: double;"
+                    animation="property: scale; from: 0.94 0.94 1; to: 1.06 1.06 1; dir: alternate; dur: 1400; loop: true"></a-ring>
+            <!-- 3D Vertical 9:16 Chroma-Keyed Video Plane Standing Above the Card -->
+            <a-plane id="holoPlane"
+                     position="0 0.35 0.12"
+                     width="1.05"
+                     height="1.86"
+                     ar-chromakey-video="src: #holoSourceVideo; mode: ${modeToInt(keyMode)}">
+            </a-plane>
+          </a-entity>
+        </a-scene>
+      `;
+
+      const anchor = document.getElementById('arCardAnchor');
+      const scanOverlay = document.getElementById('scanOverlay');
+      anchor.addEventListener('targetFound', () => {
+        scanOverlay.classList.add('hidden');
+        document.getElementById('arModeSubtitle').textContent = 'ตรวจพบการ์ดแล้ว! โฮโลแกรมกำลังต้อนรับ ✨';
+        holoVideo.currentTime = 0;
+        holoVideo.play().catch(() => {});
+      });
+      anchor.addEventListener('targetLost', () => {
+        scanOverlay.classList.remove('hidden');
+        document.getElementById('arModeSubtitle').textContent = 'ส่องกล้องไปที่การ์ด QR อีกครั้ง...';
+        holoVideo.pause();
+      });
+    }
+
+    // =========================================================================
+    // MODE B: INSTANT FLOATING LIVE-CAMERA HOLOGRAM (No physical card needed!)
+    // Uses real-time WebGL Chroma-Key Shader on <canvas> over live rear camera!
+    // =========================================================================
+    function initInstantWebGLCanvas() {
+      const canvas = document.getElementById('instantHoloCanvas');
+      const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false });
+      if (!gl) return null;
+
+      const vsSrc = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = vec2((aPos.x + 1.0) * 0.5, 1.0 - (aPos.y + 1.0) * 0.5);
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s); return s;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, CHROMA_FRAGMENT_GLSL));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      return {
+        gl, tex,
+        uMode: gl.getUniformLocation(prog, 'uMode'),
+        uTime: gl.getUniformLocation(prog, 'uTime'),
+      };
+    }
+
+    async function startInstantCameraMode() {
+      activeMode = 'instant';
+      // Tear down MindAR scene if running
+      const host = document.getElementById('arSceneHost');
+      if (host.innerHTML) host.innerHTML = '';
+
+      document.getElementById('launchOverlay').classList.add('hidden');
+      document.getElementById('scanOverlay').classList.add('hidden');
+      document.getElementById('activeControls').classList.remove('hidden');
+      document.getElementById('bottomCtaDock').classList.remove('hidden');
+      document.getElementById('switchFloatModeBtn').classList.add('hidden');
+      document.getElementById('instantStage').classList.add('active');
+      document.getElementById('arModeSubtitle').textContent = 'โหมดโฮโลแกรมลอยกลางกล้อง ✨';
+
+      // Open live rear camera (falls back cleanly to neon dark backdrop if camera denied/unavailable on desktop)
+      try {
+        if (navigator.mediaDevices?.getUserMedia) {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+          document.getElementById('liveCameraFeed').srcObject = cameraStream;
+        }
+      } catch {
+        document.getElementById('arModeSubtitle').textContent = 'โหมดโฮโลแกรม 3 มิติ (พรีวิวหน้าจอ)';
+      }
+
+      if (!webglProgramRef) webglProgramRef = initInstantWebGLCanvas();
+
+      holoVideo.currentTime = 0;
+      holoVideo.play().catch(() => {
+        holoVideo.muted = true;
+        document.getElementById('muteToggleBtn').textContent = '🔇';
+        holoVideo.play().catch(() => {});
+      });
+
+      const renderLoop = (t) => {
+        if (activeMode !== 'instant') return;
+        if (webglProgramRef && holoVideo.readyState >= 2) {
+          const { gl, tex, uMode, uTime } = webglProgramRef;
+          gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, holoVideo);
+          gl.uniform1i(uMode, modeToInt(keyMode));
+          gl.uniform1f(uTime, t * 0.001);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        instantRafId = requestAnimationFrame(renderLoop);
+      };
+      instantRafId = requestAnimationFrame(renderLoop);
+    }
+
+    function stopInstantCameraMode() {
+      cancelAnimationFrame(instantRafId);
+      document.getElementById('instantStage').classList.remove('active');
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((tr) => tr.stop());
+        cameraStream = null;
+      }
+    }
+
+    // Unlock audio + start appropriate mode on user tap
+    function unlockAudioAndStart(preferInstant = false) {
+      holoVideo.muted = false;
+      document.getElementById('muteToggleBtn').textContent = '🔊';
+      // Prime playback inside the user gesture (required by iOS Safari!)
+      holoVideo.play().then(() => {
+        if (!preferInstant && arMindUrl && !forceInstant) {
+          holoVideo.pause();
+          holoVideo.currentTime = 0;
+        }
+      }).catch(() => {
+        holoVideo.muted = true;
+        document.getElementById('muteToggleBtn').textContent = '🔇';
+      });
+
+      if (!preferInstant && arMindUrl && !forceInstant) startMindARMode();
+      else startInstantCameraMode();
+    }
+
+    document.getElementById('startArBtn').addEventListener('click', () => unlockAudioAndStart(false));
+    document.getElementById('startInstantBtn').addEventListener('click', () => unlockAudioAndStart(true));
+    document.getElementById('switchFloatModeBtn').addEventListener('click', () => startInstantCameraMode());
+
+    // =========================================================================
+    // INIT: LOAD OWNER PROFILE & AR ASSETS FROM HOLOFRAM SUPABASE + R2
+    // =========================================================================
+    async function initWebAR() {
+      if (usernameParam) {
+        try {
+          const { data: profile } = await supabaseClient
+            .from('profiles')
+            .select('username, display_name, avatar_url, accent_color, gallery_settings')
+            .eq('username', usernameParam)
+            .maybeSingle();
+
+          if (profile) {
+            profileData = profile;
+            const s = profile.gallery_settings || {};
+            if (s.ar_video_url) arVideoUrl = s.ar_video_url;
+            if (s.ar_mind_url) arMindUrl = s.ar_mind_url;
+            if (s.ar_key_mode) keyMode = s.ar_key_mode;
+            if (s.ar_cta_text) document.getElementById('enterGalleryBtnText').textContent = s.ar_cta_text;
+            else document.getElementById('enterGalleryBtnText').textContent = `🌌 เข้าชมแกลเลอรี 3 มิติของ ${profile.display_name || profile.username}`;
+          }
+        } catch (err) {
+          console.warn('WebAR profile load fallback:', err);
+        }
+      }
+
+      const accent = /^#[0-9A-Fa-f]{6}$/.test(profileData.accent_color || '') ? profileData.accent_color : '#22d3ee';
+      document.documentElement.style.setProperty('--accent', accent);
+      document.documentElement.style.setProperty('--accent-rgb', hexToRgb(accent));
+
+      const avatarSrc = profileData.avatar_url || 'icons/icon-192.png';
+      document.getElementById('ownerAvatar').src = avatarSrc;
+      document.getElementById('launchAvatar').src = avatarSrc;
+      document.getElementById('ownerTitle').textContent = profileData.display_name || 'HoloFram WebAR';
+      document.getElementById('launchHeading').textContent = `ยินดีต้อนรับสู่แกลเลอรีของ ${profileData.display_name || 'HoloFram'}`;
+
+      if (arMindUrl && !forceInstant) {
+        document.getElementById('startArBtn').innerHTML = '<span>📷 เปิดกล้องส่องการ์ด WebAR 3D</span>';
+        document.getElementById('startInstantBtn').classList.remove('hidden');
+      } else {
+        document.getElementById('startArBtn').innerHTML = '<span>✨ เปิดกล้องดูโฮโลแกรมต้อนรับ</span>';
+      }
+
+      updateKeyModeUI();
+      holoVideo.src = arVideoUrl;
+      holoVideo.load();
+    }
+
+    initWebAR();
+  </script>
+</body>
+</html>

@@ -176,6 +176,12 @@ function sanitizeGallerySettings(input) {
   if (typeof input.reactions_enabled === 'boolean') out.reactions_enabled = input.reactions_enabled;
   if (typeof input.music_title === 'string') out.music_title = input.music_title.trim().slice(0, 80);
 
+  // WebAR Welcome Settings
+  if (typeof input.ar_enabled === 'boolean') out.ar_enabled = input.ar_enabled;
+  const validArKeyModes = new Set(['green', 'blue', 'hologram']);
+  if (typeof input.ar_key_mode === 'string' && validArKeyModes.has(input.ar_key_mode)) out.ar_key_mode = input.ar_key_mode;
+  if (typeof input.ar_cta_text === 'string') out.ar_cta_text = input.ar_cta_text.trim().slice(0, 80);
+
   return Object.keys(out).length ? out : null;
 }
 
@@ -273,7 +279,7 @@ export default {
       // PUBLIC ENDPOINTS
       // =======================================================================
       if (request.method === 'GET' && pathname === '/health') {
-        return jsonResponse({ ok: true, service: 'holofram-api', version: '3.0', storage: 'r2-original-100' }, 200, corsHeaders);
+        return jsonResponse({ ok: true, service: 'holofram-api', version: '3.1', storage: 'r2-original-100', webar: true }, 200, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/public/verify-pin') {
@@ -479,8 +485,8 @@ export default {
         }
       }
 
-      // POST/DELETE /api/profile/asset/:kind (bg, music, qr_cover, tag_avatar)
-      const assetMatch = pathname.match(/^\/api\/profile\/asset\/(bg|music|qr_cover|tag_avatar)$/);
+      // POST/DELETE /api/profile/asset/:kind (bg, music, qr_cover, tag_avatar, ar_video, ar_mind)
+      const assetMatch = pathname.match(/^\/api\/profile\/asset\/(bg|music|qr_cover|tag_avatar|ar_video|ar_mind)$/);
       if (assetMatch && request.method === 'POST') {
         const kind = assetMatch[1];
         const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
@@ -492,14 +498,18 @@ export default {
         if (kind === 'music' && !contentType.startsWith('audio/')) {
           return jsonResponse({ error: 'เพลงประกอบรองรับเฉพาะไฟล์เสียงเท่านั้น' }, 400, corsHeaders);
         }
+        if (kind === 'ar_video' && !contentType.startsWith('video/')) {
+          return jsonResponse({ error: 'วิดีโอ WebAR รองรับเฉพาะไฟล์วิดีโอ (MP4/WEBM/MOV) เท่านั้น' }, 400, corsHeaders);
+        }
         if ((kind === 'qr_cover' || kind === 'tag_avatar') && !contentType.startsWith('image/')) {
           return jsonResponse({ error: 'รองรับเฉพาะไฟล์รูปภาพเท่านั้น' }, 400, corsHeaders);
         }
 
-        const fallbackExt = kind === 'music' ? 'mp3' : contentType.startsWith('video/') ? 'mp4' : 'jpg';
-        const ext = pickExtension(fileName, contentType, fallbackExt);
+        const fallbackExt = kind === 'music' ? 'mp3' : kind === 'ar_mind' ? 'mind' : (kind === 'ar_video' || contentType.startsWith('video/')) ? 'mp4' : 'jpg';
+        const ext = kind === 'ar_mind' ? 'mind' : pickExtension(fileName, contentType, fallbackExt);
+        const effectiveContentType = kind === 'ar_mind' ? 'application/octet-stream' : contentType;
         const storagePath = `${user.id}/assets/${kind}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
-        await streamUploadToR2(request, env, storagePath, contentType, fileName);
+        await streamUploadToR2(request, env, storagePath, effectiveContentType, fileName);
         const publicUrl = `${env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '')}/${storagePath}`;
 
         if (kind === 'tag_avatar') {
@@ -508,7 +518,12 @@ export default {
 
         const currentProfile = await fetchHoloFramProfile(env, user.id);
         const curSettings = currentProfile?.gallery_settings || {};
-        const oldPathKey = kind === 'bg' ? 'bg_storage_path' : kind === 'music' ? 'music_storage_path' : 'qr_cover_storage_path';
+        const oldPathKey =
+          kind === 'bg' ? 'bg_storage_path'
+          : kind === 'music' ? 'music_storage_path'
+          : kind === 'qr_cover' ? 'qr_cover_storage_path'
+          : kind === 'ar_video' ? 'ar_video_storage_path'
+          : 'ar_mind_storage_path';
         const oldAssetPath = curSettings[oldPathKey] || null;
 
         const settingsPatch =
@@ -516,7 +531,11 @@ export default {
             ? { bg_mode: contentType.startsWith('video/') ? 'custom_video' : 'custom_image', bg_url: publicUrl, bg_storage_path: storagePath }
             : kind === 'music'
               ? { music_url: publicUrl, music_storage_path: storagePath, music_title: fileName.replace(/\.[^/.]+$/, '').slice(0, 80) }
-              : { qr_cover_url: publicUrl, qr_cover_storage_path: storagePath };
+              : kind === 'qr_cover'
+                ? { qr_cover_url: publicUrl, qr_cover_storage_path: storagePath }
+                : kind === 'ar_video'
+                  ? { ar_video_url: publicUrl, ar_video_storage_path: storagePath }
+                  : { ar_mind_url: publicUrl, ar_mind_storage_path: storagePath, ar_enabled: true };
 
         try {
           const profile = await callHoloFramRpc(env, 'worker_update_profile', { p_user_id: user.id, p_gallery_settings: settingsPatch });
@@ -534,12 +553,19 @@ export default {
         const kind = assetMatch[1];
         const currentProfile = await fetchHoloFramProfile(env, user.id);
         const curSettings = currentProfile?.gallery_settings || {};
-        const oldPathKey = kind === 'bg' ? 'bg_storage_path' : kind === 'music' ? 'music_storage_path' : 'qr_cover_storage_path';
+        const oldPathKey =
+          kind === 'bg' ? 'bg_storage_path'
+          : kind === 'music' ? 'music_storage_path'
+          : kind === 'qr_cover' ? 'qr_cover_storage_path'
+          : kind === 'ar_video' ? 'ar_video_storage_path'
+          : 'ar_mind_storage_path';
         const oldAssetPath = curSettings[oldPathKey] || null;
         const settingsPatch =
           kind === 'bg' ? { bg_mode: 'pure_black', bg_url: '', bg_storage_path: '' }
           : kind === 'music' ? { music_url: '', music_storage_path: '', music_title: '' }
-          : { qr_cover_url: '', qr_cover_storage_path: '' };
+          : kind === 'qr_cover' ? { qr_cover_url: '', qr_cover_storage_path: '' }
+          : kind === 'ar_video' ? { ar_video_url: '', ar_video_storage_path: '' }
+          : { ar_mind_url: '', ar_mind_storage_path: '' };
         const profile = await callHoloFramRpc(env, 'worker_update_profile', { p_user_id: user.id, p_gallery_settings: settingsPatch });
         if (oldAssetPath && oldAssetPath.startsWith(`${user.id}/assets/`)) {
           ctx.waitUntil(env.R2_BUCKET.delete(oldAssetPath).catch(() => {}));
