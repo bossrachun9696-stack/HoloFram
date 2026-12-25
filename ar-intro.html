@@ -194,19 +194,10 @@
     </div>
   </header>
 
-  <!-- 7. CLEAN BOTTOM DOCK (Auto-Redirect Countdown + 6s Silent Fallback + Enter Gallery CTA) -->
+  <!-- 7. CLEAN BOTTOM DOCK (6s Silent Fallback + Enter Gallery CTA) -->
   <div id="bottomCtaDock" class="fixed bottom-4 inset-x-0 z-30 px-4 pointer-events-none"
        style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
     <div class="max-w-sm mx-auto space-y-2 pointer-events-auto">
-      <!-- Auto-Redirect Pill (Shown briefly after greeting video finishes) -->
-      <div id="autoRedirectBar" class="hidden glass-hud rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
-        <span id="autoRedirectText" class="text-cyan-200 font-medium">กำลังเข้าแกลเลอรีใน 2 วิ...</span>
-        <button id="cancelRedirectReplayBtn" type="button"
-                class="px-2.5 py-1 rounded-xl bg-white/12 hover:bg-white/20 text-white text-[11px] font-semibold cursor-pointer shrink-0">
-          🔁 ดูซ้ำ
-        </button>
-      </div>
-
       <!-- Silent 6-Second Fallback Pill (Hidden at start so screen stays super clean!) -->
       <div class="flex justify-center">
         <button id="switchFloatModeBtn" type="button"
@@ -258,8 +249,8 @@
     let webglProgramRef = null;
     let aframeShaderUniforms = null;
     let noCardTimer = null;
-    let redirectInterval = null;
     let hasPlayedOnce = false;
+    let isRedirecting = false;
     let soundUnlockedByUser = false;
 
     const holoVideo = document.getElementById('holoSourceVideo');
@@ -380,7 +371,6 @@
 
     // Play hologram video immediately: tries unmuted first; if iOS blocks sound, plays muted instantly + shows tiny tap-for-sound pill!
     function playHoloSmart(restart = false) {
-      cancelAutoRedirect();
       if (restart) holoVideo.currentTime = 0;
 
       // Try unmuted first if user already tapped or browser allows it
@@ -443,40 +433,12 @@
     });
 
     // =========================================================================
-    // AUTO-ENTER GALLERY AFTER GREETING VIDEO FINISHES (Smooth 2s Countdown)
+    // INSTANT AUTO-ENTER GALLERY THE MOMENT GREETING VIDEO FINISHES (0s delay!)
     // =========================================================================
-    function cancelAutoRedirect() {
-      if (redirectInterval) {
-        clearInterval(redirectInterval);
-        redirectInterval = null;
-      }
-      document.getElementById('autoRedirectBar').classList.add('hidden');
-    }
-
     holoVideo.addEventListener('ended', () => {
-      if (disableAutoRedirect || !hasPlayedOnce) return;
-      cancelAutoRedirect();
-      let left = 2;
-      const bar = document.getElementById('autoRedirectBar');
-      const txt = document.getElementById('autoRedirectText');
-      txt.textContent = `กำลังเข้าแกลเลอรีใน ${left} วิ...`;
-      bar.classList.remove('hidden');
-
-      redirectInterval = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-          cancelAutoRedirect();
-          window.location.href = galleryTargetUrl;
-        } else {
-          txt.textContent = `กำลังเข้าแกลเลอรีใน ${left} วิ...`;
-        }
-      }, 1000);
-    });
-
-    document.getElementById('cancelRedirectReplayBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      soundUnlockedByUser = true;
-      playHoloSmart(true);
+      if (disableAutoRedirect || !hasPlayedOnce || isRedirecting) return;
+      isRedirecting = true;
+      window.location.href = galleryTargetUrl;
     });
 
     // =========================================================================
@@ -561,7 +523,7 @@
       });
 
       anchor.addEventListener('targetLost', () => {
-        if (!redirectInterval) {
+        if (!isRedirecting) {
           scanOverlay.classList.remove('hidden');
           holoVideo.pause();
           document.getElementById('tapSoundWrap').classList.add('hidden');
