@@ -242,7 +242,7 @@ async function fetchDarkChatProfile(env, userId, token) {
   } catch { return null; }
 }
 
-async function streamUploadToR2(request, env, storageKey, contentType, originalFileName) {
+async function streamUploadToR2(request, env, storageKey, contentType, originalFileName, qualityTag = 'original-100') {
   const contentLengthHeader = request.headers.get('Content-Length');
   const declaredBytes = contentLengthHeader ? Number(contentLengthHeader) : null;
   if (declaredBytes !== null && (!Number.isFinite(declaredBytes) || declaredBytes <= 0)) {
@@ -253,7 +253,7 @@ async function streamUploadToR2(request, env, storageKey, contentType, originalF
   }
   const putOptions = {
     httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
-    customMetadata: { originalFilename: (originalFileName || '').slice(0, 200), quality: 'original-100' },
+    customMetadata: { originalFilename: (originalFileName || '').slice(0, 200), quality: qualityTag },
   };
   if (declaredBytes !== null && request.body) {
     const obj = await env.R2_BUCKET.put(storageKey, request.body, putOptions);
@@ -279,7 +279,7 @@ export default {
       // PUBLIC ENDPOINTS
       // =======================================================================
       if (request.method === 'GET' && pathname === '/health') {
-        return jsonResponse({ ok: true, service: 'holofram-api', version: '3.1', storage: 'r2-original-100', webar: true }, 200, corsHeaders);
+        return jsonResponse({ ok: true, service: 'holofram-api', version: '3.2', storage: 'r2-original-100-plus-webp-thumbs', webar: true }, 200, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/public/verify-pin') {
@@ -629,6 +629,36 @@ export default {
         }
       }
 
+      // POST /api/media/:id/thumb — Attach lightweight WebP preview / video poster (keeps 100% original untouched!)
+      const mediaThumbMatch = pathname.match(/^\/api\/media\/([0-9a-f-]{36})\/thumb$/i);
+      if (mediaThumbMatch && request.method === 'POST') {
+        const mediaId = mediaThumbMatch[1];
+        const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+        if (!contentType.startsWith('image/')) {
+          return jsonResponse({ error: 'ภาพพรีวิวต้องเป็นไฟล์รูปภาพ (WebP/JPEG/PNG) เท่านั้น' }, 400, corsHeaders);
+        }
+        const fileName = safeDecodeHeader(request.headers.get('X-File-Name'), `thumb_${mediaId}.webp`);
+        const ext = pickExtension(fileName, contentType, 'webp');
+        const thumbPath = `${user.id}/thumbs/${mediaId}_${Date.now()}.${ext}`;
+        await streamUploadToR2(request, env, thumbPath, contentType, fileName, 'preview-webp');
+        const thumbUrl = `${env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '')}/${thumbPath}`;
+        try {
+          const result = await callHoloFramRpc(env, 'worker_set_media_thumb', {
+            p_user_id: user.id,
+            p_media_id: mediaId,
+            p_thumb_url: thumbUrl,
+            p_thumb_storage_path: thumbPath,
+          });
+          if (result?.old_thumb_path && result.old_thumb_path.startsWith(`${user.id}/thumbs/`) && result.old_thumb_path !== thumbPath) {
+            ctx.waitUntil(env.R2_BUCKET.delete(result.old_thumb_path).catch(() => {}));
+          }
+          return jsonResponse({ media: result?.media || null, thumb_url: thumbUrl, thumb_storage_path: thumbPath }, 200, corsHeaders);
+        } catch (dbErr) {
+          ctx.waitUntil(env.R2_BUCKET.delete(thumbPath).catch(() => {}));
+          throw dbErr;
+        }
+      }
+
       // POST /api/media/reorder
       if (request.method === 'POST' && pathname === '/api/media/reorder') {
         const body = await request.json().catch(() => ({}));
@@ -662,6 +692,9 @@ export default {
         const deleted = await callHoloFramRpc(env, 'worker_delete_media', { p_user_id: user.id, p_media_id: mediaId });
         if (deleted?.storage_path && deleted.storage_path.startsWith(`${user.id}/`)) {
           await env.R2_BUCKET.delete(deleted.storage_path);
+        }
+        if (deleted?.thumb_storage_path && deleted.thumb_storage_path.startsWith(`${user.id}/thumbs/`)) {
+          ctx.waitUntil(env.R2_BUCKET.delete(deleted.thumb_storage_path).catch(() => {}));
         }
         return jsonResponse({ deleted: true, id: mediaId }, 200, corsHeaders);
       }

@@ -212,6 +212,20 @@
 
     @keyframes heartPop { 0% { transform: scale(1); } 45% { transform: scale(1.38); } 100% { transform: scale(1); } }
     .heart-pop { animation: heartPop 0.32s ease; }
+
+    /* Fast Progressive Shimmer & Smooth Image Reveal */
+    @keyframes mediaShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .card-media-shell {
+      background: linear-gradient(110deg, rgba(15, 23, 42, 0.85) 25%, rgba(30, 41, 59, 0.95) 50%, rgba(15, 23, 42, 0.85) 75%);
+      background-size: 200% 100%;
+      animation: mediaShimmer 1.6s linear infinite;
+    }
+    .card-media-shell.media-loaded { animation: none; background: #070b14; }
+    .card-media-shell > img { transition: opacity 0.28s ease; }
+    .card-media-shell > img.img-pending { opacity: 0; }
   </style>
 </head>
 <body class="theme-space">
@@ -304,9 +318,10 @@
             <button id="slideFullscreenBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/12 hover:bg-white/20 border border-white/20 text-white cursor-pointer">⛶ เต็มจอ</button>
           </div>
           <div class="flex items-center gap-1.5">
+            <button id="slideHdBtn" type="button" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 cursor-pointer" title="โหลดรูปต้นฉบับ 100%">✨ HD</button>
             <button id="slideTagsToggleBtn" type="button" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 cursor-pointer">👤 <span id="slideTagsCount">0</span></button>
             <button id="slideLikeBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 border border-rose-400/35 text-rose-200 flex items-center gap-1 cursor-pointer"><span>❤️</span><span id="slideLikeCount">0</span></button>
-            <button id="slideDownloadBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 hover:bg-white/20 text-white cursor-pointer">⬇</button>
+            <button id="slideDownloadBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 hover:bg-white/20 text-white cursor-pointer" title="ดาวน์โหลดต้นฉบับ 100%">⬇</button>
           </div>
         </div>
       </div>
@@ -434,9 +449,10 @@
     <div class="fixed top-0 inset-x-0 z-20 px-4 pt-4 pb-3 flex items-center justify-between gap-2" style="padding-top: max(1rem, env(safe-area-inset-top));">
       <span id="lightboxCounter" class="hero-glass px-3 py-1.5 rounded-full text-xs font-mono text-slate-200">1 / 1</span>
       <div class="flex items-center gap-1.5">
+        <span id="lightboxHdBadge" class="hidden hero-glass px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-emerald-200">⚡ โหลดไว</span>
         <button id="lightboxTagsToggleBtn" type="button" class="hidden hero-glass px-3 py-2 rounded-full text-xs font-semibold text-cyan-200 cursor-pointer">👤 <span id="lightboxTagsCount">0</span></button>
         <button id="lightboxLikeBtn" type="button" class="hero-glass px-3 py-2 rounded-full text-xs font-semibold text-rose-200 flex items-center gap-1 cursor-pointer"><span>❤️</span><span id="lightboxLikeCount">0</span></button>
-        <button id="lightboxDownloadBtn" type="button" class="hero-glass px-3 py-2 rounded-full text-xs font-medium text-white cursor-pointer">⬇</button>
+        <button id="lightboxDownloadBtn" type="button" class="hero-glass px-3 py-2 rounded-full text-xs font-medium text-white cursor-pointer" title="ดาวน์โหลดต้นฉบับ 100%">⬇</button>
         <button id="lightboxCloseBtn" type="button" class="hero-glass w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer">✕</button>
       </div>
     </div>
@@ -573,6 +589,16 @@
       if (!iso) return '';
       const d = new Date(iso);
       return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function getFastPreviewUrl(item) {
+      if (!item) return '';
+      return item.thumb_url || item.file_url || '';
+    }
+
+    function getVideoPosterUrl(item) {
+      if (!item) return '';
+      return item.thumb_url || item.poster || '';
     }
 
     function getAvatarCircleHtml(name, avatarUrl, sizeClass = 'w-6 h-6') {
@@ -802,10 +828,23 @@
         shell.className = 'card-media-shell';
         let videoEl = null;
         if (item.file_type === 'video') {
-          shell.innerHTML = `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted loop playsinline preload="metadata"></video><div class="absolute inset-0 flex items-center justify-center pointer-events-none"><div class="video-play-orb w-11 h-11 rounded-full flex items-center justify-center"><svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div>`;
+          const posterUrl = getVideoPosterUrl(item);
+          shell.classList.add('media-loaded');
+          shell.innerHTML = `<video src="${escapeHtml(item.file_url)}" ${posterUrl ? `poster="${escapeHtml(posterUrl)}"` : ''} muted loop playsinline preload="none"></video><div class="absolute inset-0 flex items-center justify-center pointer-events-none"><div class="video-play-orb w-11 h-11 rounded-full flex items-center justify-center"><svg class="w-5 h-5 text-white translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div>`;
           videoEl = shell.querySelector('video');
         } else {
-          const img = document.createElement('img'); img.src = item.file_url; img.alt = item.caption || 'Memory'; img.loading = layerName === 'deep' ? 'lazy' : 'eager'; img.decoding = 'async';
+          const img = document.createElement('img');
+          img.className = 'img-pending';
+          img.alt = item.caption || 'Memory';
+          img.loading = idx < 8 ? 'eager' : 'lazy';
+          img.decoding = 'async';
+          if (idx < 6) img.fetchPriority = 'high';
+          else if (layerName === 'deep') img.fetchPriority = 'low';
+          const markLoaded = () => { img.classList.remove('img-pending'); shell.classList.add('media-loaded'); };
+          img.onload = markLoaded;
+          img.onerror = markLoaded;
+          img.src = getFastPreviewUrl(item);
+          if (img.complete) markLoaded();
           shell.appendChild(img);
         }
         if (cardShape === 'polaroid') {
@@ -948,7 +987,8 @@
       if (item.file_type === 'video') {
         const v = document.createElement('video');
         v.src = item.file_url;
-        if (item.poster) v.poster = item.poster;
+        const posterUrl = getVideoPosterUrl(item);
+        if (posterUrl) v.poster = posterUrl;
         v.controls = !isKioskMode;
         v.autoplay = true;
         v.playsInline = true;
@@ -957,9 +997,31 @@
         v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
       } else {
         const img = document.createElement('img');
-        img.src = item.file_url;
+        const hasFastThumb = Boolean(item.thumb_url && item.thumb_url !== item.file_url);
+        img.src = hasFastThumb ? item.thumb_url : item.file_url;
         img.alt = item.caption || 'Memory';
+        img.decoding = 'async';
         wrap.appendChild(img);
+
+        // In Lightbox: display cached WebP preview in 0ms, then seamlessly upgrade to 100% HD original in background!
+        if (isLightbox && hasFastThumb) {
+          const hdBadge = document.getElementById('lightboxHdBadge');
+          if (hdBadge) { hdBadge.textContent = '⚡ กำลังเร่งชัด HD...'; hdBadge.classList.remove('hidden'); }
+          const hiRes = new Image();
+          hiRes.decoding = 'async';
+          hiRes.onload = () => {
+            if (!wrap.isConnected) return;
+            img.src = item.file_url;
+            if (hdBadge) hdBadge.textContent = '✨ HD 100%';
+          };
+          hiRes.onerror = () => {
+            if (hdBadge) hdBadge.textContent = '⚡ โหลดไว';
+          };
+          hiRes.src = item.file_url;
+        } else if (isLightbox) {
+          const hdBadge = document.getElementById('lightboxHdBadge');
+          if (hdBadge) { hdBadge.textContent = '✨ HD 100%'; hdBadge.classList.remove('hidden'); }
+        }
       }
 
       const tags = Array.isArray(item.people_tags) ? item.people_tags : [];
@@ -1129,6 +1191,13 @@
       document.getElementById('slideTagsToggleBtn').classList.toggle('hidden', pTags.length === 0);
       document.getElementById('fsTagsToggleBtn').classList.toggle('hidden', pTags.length === 0);
 
+      // Show 1-tap HD upgrade button in Slideshow when displaying fast WebP preview
+      const slideHdBtn = document.getElementById('slideHdBtn');
+      const hasThumb = item.file_type !== 'video' && Boolean(item.thumb_url && item.thumb_url !== item.file_url);
+      slideHdBtn.classList.toggle('hidden', !hasThumb);
+      slideHdBtn.textContent = '✨ HD';
+      slideHdBtn.disabled = false;
+
       if (slideAutoPlaying) scheduleNextSlide();
     }
 
@@ -1164,6 +1233,18 @@
       document.getElementById('fsFitToggleBtn').textContent = isSlideFsFill ? '↔ พอดีภาพ (Fit)' : '↔ เต็มขอบ (Fill)';
     });
     document.getElementById('slideTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
+    document.getElementById('slideHdBtn').addEventListener('click', () => {
+      const item = activeMedia[slideIndex];
+      const img = slideMediaContainer.querySelector('.media-pin-frame > img');
+      const btn = document.getElementById('slideHdBtn');
+      if (!item || !img) return;
+      btn.disabled = true;
+      btn.textContent = '⏳ HD...';
+      const hiRes = new Image();
+      hiRes.onload = () => { img.src = item.file_url; btn.textContent = '✓ HD 100%'; };
+      hiRes.onerror = () => { btn.disabled = false; btn.textContent = '✨ HD'; };
+      hiRes.src = item.file_url;
+    });
     document.getElementById('fsTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
     document.getElementById('lightboxTagsToggleBtn').addEventListener('click', toggleAllPeoplePins);
 
@@ -1199,12 +1280,15 @@
         const shape = resolveShapeForIndex(idx);
         const isVid = item.file_type === 'video';
         const pTags = Array.isArray(item.people_tags) ? item.people_tags : [];
+        const posterUrl = getVideoPosterUrl(item);
         return `
           <div onclick="openLightbox(${idx})" class="aspect-square cursor-pointer shape-${shape} ${frameClass} transition-transform duration-300 hover:scale-[1.03]">
-            <div class="card-media-shell">
+            <div class="card-media-shell ${isVid && !posterUrl ? 'media-loaded' : ''}">
               ${isVid
-                ? `<video src="${escapeHtml(item.file_url)}" ${item.poster ? `poster="${escapeHtml(item.poster)}"` : ''} muted playsinline preload="metadata"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`
-                : `<img src="${escapeHtml(item.file_url)}" loading="lazy" alt="${escapeHtml(item.caption || 'Memory')}" />`}
+                ? (posterUrl
+                    ? `<img src="${escapeHtml(posterUrl)}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('media-loaded')" alt="${escapeHtml(item.caption || 'Video')}" /><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`
+                    : `<video src="${escapeHtml(item.file_url)}" muted playsinline preload="none"></video><span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 text-cyan-200">▶ วิดีโอ</span>`)
+                : `<img src="${escapeHtml(getFastPreviewUrl(item))}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('media-loaded')" alt="${escapeHtml(item.caption || 'Memory')}" />`}
               ${pTags.length && shape === 'rounded' ? `<div class="absolute bottom-2 left-2 flex items-center -space-x-1.5">${pTags.slice(0, 3).map((pt) => getAvatarCircleHtml(pt.name, pt.avatar_url, 'w-5 h-5')).join('')}</div>` : ''}
               ${shape === 'polaroid' ? `<div class="polaroid-caption">${escapeHtml(item.caption || item.album_tag || 'HoloFram')}</div>` : ''}
             </div>
@@ -1314,6 +1398,8 @@
 
     function renderLightboxItem() {
       const item = activeMedia[currentLightboxIndex]; if (!item) return;
+      const hdBadge = document.getElementById('lightboxHdBadge');
+      if (hdBadge) hdBadge.classList.add('hidden');
       lightboxMediaBox.innerHTML = '';
       lightboxMediaBox.appendChild(buildMediaFrameWithPins(item, true));
       document.getElementById('lightboxCaption').textContent = item.caption || '';

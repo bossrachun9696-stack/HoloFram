@@ -1,4 +1,4 @@
-const CACHE_NAME = 'holofram-pwa-v7';
+const CACHE_NAME = 'holofram-pwa-v8';
 const APP_SHELL = [
   './',
   './index.html',
